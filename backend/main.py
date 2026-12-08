@@ -1,4 +1,5 @@
 import os
+import logging
 from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException, Header, Query
 from pydantic import BaseModel, Field
@@ -152,5 +153,12 @@ def chat(body: ChatRequest, x_jarvis_token: str = Header(default="")):
         return ChatResponse(reply=answer)
     except HTTPException:
         raise
-    except Exception:
+    except Exception as exc:
+        # Log only safe diagnostic metadata; never log API keys or request headers.
+        logging.error(
+            "OpenAI request failed: %s status=%s code=%s",
+            type(exc).__name__,
+            getattr(exc, "status_code", None),
+            getattr(exc, "code", None),
+        )
         raise HTTPException(status_code=502, detail="AI service request failed")
