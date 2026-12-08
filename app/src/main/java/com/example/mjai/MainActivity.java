@@ -17,6 +17,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.widget.Toast;
+import android.widget.EditText;
+import android.widget.Spinner;
+import android.widget.ArrayAdapter;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -28,6 +31,8 @@ public class MainActivity extends Activity {
     private TextView statusText;
     private TextView replyText;
     private Button micButton;
+    private EditText symbolInput;
+    private Spinner analysisMode;
 
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
@@ -170,7 +175,80 @@ public class MainActivity extends Activity {
 
         layout.addView(help);
 
+        TextView marketTitle = new TextView(this);
+        marketTitle.setText("SHARE MARKET ANALYSIS");
+        marketTitle.setTextSize(20);
+        marketTitle.setTextColor(Color.CYAN);
+        marketTitle.setTypeface(null, Typeface.BOLD);
+        marketTitle.setGravity(Gravity.CENTER);
+        marketTitle.setPadding(8, 28, 8, 12);
+
+        symbolInput = new EditText(this);
+        symbolInput.setSingleLine(true);
+        symbolInput.setText("RELIANCE");
+        symbolInput.setHint("Stock symbol (e.g. RELIANCE / AAPL)");
+        symbolInput.setTextColor(Color.WHITE);
+        symbolInput.setHintTextColor(Color.LTGRAY);
+        symbolInput.setPadding(14, 10, 14, 10);
+
+        analysisMode = new Spinner(this);
+        String[] modes = {"Intraday Analysis", "Long-term Analysis"};
+        ArrayAdapter<String> modeAdapter = new ArrayAdapter<>(
+            this, android.R.layout.simple_spinner_item, modes);
+        modeAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item);
+        analysisMode.setAdapter(modeAdapter);
+
+        Button indiaButton = new Button(this);
+        indiaButton.setText("India NSE/BSE Analysis");
+        indiaButton.setOnClickListener(v -> openMarketResearch(true));
+
+        Button usaButton = new Button(this);
+        usaButton.setText("USA NASDAQ/NYSE Analysis");
+        usaButton.setOnClickListener(v -> openMarketResearch(false));
+
+        layout.addView(marketTitle);
+        layout.addView(symbolInput);
+        layout.addView(analysisMode);
+        layout.addView(indiaButton);
+        layout.addView(usaButton);
+
         setContentView(layout);
+    }
+
+    private void openMarketResearch(boolean india) {
+        String symbol = symbolInput.getText().toString().trim();
+        if (symbol.isEmpty()) {
+            Toast.makeText(this, "Pehle stock symbol likhein", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        symbol = symbol.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9._-]", "");
+        if (symbol.isEmpty()) {
+            Toast.makeText(this, "Valid stock symbol likhein", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String exchangeSymbol = india ? "NSE:" + symbol : symbol;
+        String mode = analysisMode.getSelectedItemPosition() == 0
+            ? "intraday" : "long-term";
+        String query = exchangeSymbol + " " + mode
+            + " stock analysis price chart fundamentals risks";
+        try {
+            String url = "https://www.google.com/search?q="
+                + java.net.URLEncoder.encode(query, "UTF-8");
+            Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            startActivity(browser);
+            String market = india ? "Indian market" : "US market";
+            String message = market + " mein " + symbol
+                + " ka " + mode + " research khol raha hoon. "
+                + "Yeh research link hai, guaranteed trading signal nahi.";
+            replyText.setText("Jarvis: " + message);
+            speak(message);
+        } catch (Exception e) {
+            Toast.makeText(this, "Market research open nahi ho paya",
+                Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void startListening() {
@@ -216,6 +294,10 @@ public class MainActivity extends Activity {
         } else if (text.contains("hello") || text.contains("नमस्ते") ||
                    text.contains("namaste") || text.contains("hi")) {
             answer = "Namaste! Aap kaise hain? Main aapki madad ke liye taiyar hoon.";
+
+        } else if (text.contains("market") || text.contains("share") ||
+                   text.contains("stock") || text.contains("शेयर")) {
+            answer = "Share market analysis ke liye neeche symbol likhkar India ya USA select karein.";
 
         } else if (text.contains("google")) {
             answer = "Google khol raha hoon.";
