@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel, Field
 from openai import OpenAI
 
@@ -20,7 +20,10 @@ def health():
     return {"status": "ok", "service": "jarvis-ai"}
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(body: ChatRequest):
+def chat(body: ChatRequest, x_jarvis_token: str = Header(default="")):
+    expected_token = os.environ.get("JARVIS_APP_TOKEN", "")
+    if not expected_token or x_jarvis_token != expected_token:
+        raise HTTPException(status_code=401, detail="Invalid app token")
     if not os.environ.get("OPENAI_API_KEY"):
         raise HTTPException(status_code=503, detail="Server AI key is not configured")
     try:
