@@ -437,22 +437,34 @@ public class MainActivity extends Activity {
 
 
     private void configureAiBackend() {
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(32, 8, 32, 8);
         EditText endpoint = new EditText(this);
         endpoint.setSingleLine(true);
         endpoint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        endpoint.setHint("https://your-server.example/chat");
+        endpoint.setHint("https://your-service.onrender.com/chat");
         endpoint.setText(prefs.getString("ai_endpoint", ""));
+        EditText appToken = new EditText(this);
+        appToken.setSingleLine(true);
+        appToken.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        appToken.setHint("Jarvis app access token");
+        appToken.setText(prefs.getString("ai_app_token", ""));
+        fields.addView(endpoint);
+        fields.addView(appToken);
         new AlertDialog.Builder(this)
-            .setTitle("Connect secure AI backend")
-            .setMessage("Backend URL save karein. API key sirf secure server par rakhein, app/GitHub mein nahi. POST JSON: {message: ...}; response JSON: {reply: ...}.")
-            .setView(endpoint)
+            .setTitle("Connect secure AI brain")
+            .setMessage("Backend HTTPS URL aur private app token enter karein. OpenAI API key sirf server par rahegi.")
+            .setView(fields)
             .setPositiveButton("Save", (d, w) -> {
                 String value = endpoint.getText().toString().trim();
-                if (!value.isEmpty() && value.startsWith("https://")) {
-                    prefs.edit().putString("ai_endpoint", value).apply();
-                    speak("AI backend address save ho gaya.");
+                String token = appToken.getText().toString().trim();
+                if (!value.isEmpty() && value.startsWith("https://") && !token.isEmpty()) {
+                    prefs.edit().putString("ai_endpoint", value)
+                        .putString("ai_app_token", token).apply();
+                    speak("AI backend settings save ho gayi hain.");
                 } else {
-                    Toast.makeText(this, "Secure HTTPS URL enter karein", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "HTTPS URL aur app token dono enter karein", Toast.LENGTH_LONG).show();
                 }
             })
             .setNegativeButton("Cancel", null)
@@ -477,6 +489,8 @@ public class MainActivity extends Activity {
                 connection.setReadTimeout(20000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                String appToken = prefs.getString("ai_app_token", "");
+                if (!appToken.isEmpty()) connection.setRequestProperty("X-Jarvis-Token", appToken);
                 JSONObject payload = new JSONObject();
                 payload.put("message", question);
                 payload.put("language", "hi-en");
