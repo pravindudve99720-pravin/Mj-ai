@@ -75,25 +75,11 @@ public class MainActivity extends Activity {
                     tts.setLanguage(Locale.US);
                 }
 
-                // Deep, calm assistant voice. Android TTS engines may expose
-                // different voice names; pitch is the reliable cross-engine control.
-                tts.setPitch(0.78f);
-                tts.setSpeechRate(0.90f);
-                try {
-                    if (tts.getVoices() != null) {
-                        for (android.speech.tts.Voice voice : tts.getVoices()) {
-                            String voiceName = voice.getName().toLowerCase(Locale.ROOT);
-                            if (voice.getLocale().getLanguage().equals("hi")
-                                    && voiceName.contains("male")
-                                    && !voiceName.contains("female")) {
-                                tts.setVoice(voice);
-                                break;
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // Keep the installed Hindi voice if voice enumeration is unavailable.
-                }
+                // Jarvis-style deep male delivery; exact timbre depends on the
+                // voices installed in the phone's Android TTS engine.
+                tts.setPitch(0.66f);
+                tts.setSpeechRate(0.86f);
+                selectPreferredVoice(new Locale("hi", "IN"));
                 ttsReady = true;
                 speak("स्वागत है सर। सुरक्षा प्रणालियाँ सक्रिय हैं। सभी सिस्टम आपके आदेश के लिए तैयार हैं।");
             }
@@ -672,6 +658,36 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void selectPreferredVoice(Locale targetLocale) {
+        if (tts == null || targetLocale == null) return;
+        try {
+            java.util.Set<android.speech.tts.Voice> voices = tts.getVoices();
+            if (voices == null) return;
+            android.speech.tts.Voice best = null;
+            int bestScore = Integer.MIN_VALUE;
+            for (android.speech.tts.Voice voice : voices) {
+                Locale candidateLocale = voice.getLocale();
+                if (candidateLocale == null ||
+                        !candidateLocale.getLanguage().equals(targetLocale.getLanguage())) {
+                    continue;
+                }
+                String name = voice.getName().toLowerCase(Locale.ROOT);
+                int score = 0;
+                if (candidateLocale.equals(targetLocale)) score += 20;
+                if (name.contains("male") && !name.contains("female")) score += 100;
+                if (name.contains("natural") || name.contains("neural")) score += 5;
+                if (voice.isNetworkConnectionRequired()) score -= 2;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = voice;
+                }
+            }
+            if (best != null) tts.setVoice(best);
+        } catch (Exception ignored) {
+            // Fall back to the Android engine's default voice for this locale.
+        }
+    }
+
     private void speak(String message) {
         if (ttsReady && tts != null) {
             // Keep Hindi as the default voice; use Indian English for clearly
@@ -686,8 +702,9 @@ public class MainActivity extends Activity {
                     languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(new Locale("hi", "IN"));
             }
-            tts.setPitch(0.78f);
-            tts.setSpeechRate(0.90f);
+            selectPreferredVoice(voiceLocale);
+            tts.setPitch(0.66f);
+            tts.setSpeechRate(0.86f);
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
         }
     }
