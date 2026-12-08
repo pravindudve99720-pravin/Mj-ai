@@ -20,7 +20,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
-            android:name="com.example.mjai.MainActivity"
+            android:name=".MainActivity"
             android:exported="true">
 
             <intent-filter>
