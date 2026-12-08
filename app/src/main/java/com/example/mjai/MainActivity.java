@@ -57,8 +57,8 @@ public class MainActivity extends Activity {
 
                 // Deep, calm assistant voice. Android TTS engines may expose
                 // different voice names; pitch is the reliable cross-engine control.
-                tts.setPitch(0.82f);
-                tts.setSpeechRate(0.94f);
+                tts.setPitch(0.78f);
+                tts.setSpeechRate(0.90f);
                 try {
                     if (tts.getVoices() != null) {
                         for (android.speech.tts.Voice voice : tts.getVoices()) {
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
                     // Keep the installed Hindi voice if voice enumeration is unavailable.
                 }
                 ttsReady = true;
-                speak("Namaste! Main Jarvis hoon. Aapki kya madad kar sakta hoon?");
+                speak("स्वागत है सर। सुरक्षा प्रणालियाँ सक्रिय हैं। सभी सिस्टम आपके आदेश के लिए तैयार हैं।");
             }
         });
 
@@ -194,9 +194,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
         Button voiceTestButton = new Button(this);
-        voiceTestButton.setText("🔊  TEST DEEP MALE VOICE");
+        voiceTestButton.setText("🔊  TEST JARVIS VOICE");
         voiceTestButton.setOnClickListener(v ->
-            speak("Namaste! Main Jarvis hoon. Main Hindi aur English dono mein aapki madad kar sakta hoon."));
+            speak("स्वागत है सर। सुरक्षा प्रणालियाँ सक्रिय हैं। सभी सिस्टम आपके आदेश के लिए तैयार हैं।"));
         layout.addView(voiceTestButton);
 
         layout.addView(help);
@@ -398,8 +398,8 @@ public class MainActivity extends Activity {
                     languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(new Locale("hi", "IN"));
             }
-            tts.setPitch(0.82f);
-            tts.setSpeechRate(0.94f);
+            tts.setPitch(0.78f);
+            tts.setSpeechRate(0.90f);
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
         }
     }
