@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private Button micButton;
     private EditText symbolInput;
     private Spinner analysisMode;
+    private Spinner instrumentType;
 
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
@@ -199,6 +200,14 @@ public class MainActivity extends Activity {
             android.R.layout.simple_spinner_dropdown_item);
         analysisMode.setAdapter(modeAdapter);
 
+        instrumentType = new Spinner(this);
+        String[] instruments = {"Equity / Cash", "Futures", "Options Chain"};
+        ArrayAdapter<String> instrumentAdapter = new ArrayAdapter<>(
+            this, android.R.layout.simple_spinner_item, instruments);
+        instrumentAdapter.setDropDownViewResource(
+            android.R.layout.simple_spinner_dropdown_item);
+        instrumentType.setAdapter(instrumentAdapter);
+
         Button indiaButton = new Button(this);
         indiaButton.setText("India NSE/BSE Analysis");
         indiaButton.setOnClickListener(v -> openMarketResearch(true));
@@ -210,6 +219,7 @@ public class MainActivity extends Activity {
         layout.addView(marketTitle);
         layout.addView(symbolInput);
         layout.addView(analysisMode);
+        layout.addView(instrumentType);
         layout.addView(indiaButton);
         layout.addView(usaButton);
 
@@ -232,17 +242,32 @@ public class MainActivity extends Activity {
         String exchangeSymbol = india ? "NSE:" + symbol : symbol;
         String mode = analysisMode.getSelectedItemPosition() == 0
             ? "intraday" : "long-term";
-        String query = exchangeSymbol + " " + mode
-            + " stock analysis price chart fundamentals risks";
+        int instrumentPosition = instrumentType.getSelectedItemPosition();
+        String instrument = instrumentPosition == 1 ? "futures contract"
+            : instrumentPosition == 2 ? "options chain calls puts CE PE strike price expiry open interest volume implied volatility Greeks"
+            : "equity shares";
+        String query = exchangeSymbol + " " + instrument + " " + mode
+            + " analysis price chart fundamentals risks";
+        if (india && instrumentPosition == 2) {
+            query += " NSE option chain";
+        } else if (india && instrumentPosition == 1) {
+            query += " NSE stock futures expiry";
+        } else if (!india && instrumentPosition == 2) {
+            query += " options chain calls puts";
+        } else if (!india && instrumentPosition == 1) {
+            query += " futures contract expiry";
+        }
         try {
             String url = "https://www.google.com/search?q="
                 + java.net.URLEncoder.encode(query, "UTF-8");
             Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
             startActivity(browser);
             String market = india ? "Indian market" : "US market";
-            String message = market + " mein " + symbol
-                + " ka " + mode + " research khol raha hoon. "
-                + "Yeh research link hai, guaranteed trading signal nahi.";
+            String product = instrumentPosition == 1 ? "Futures"
+                : instrumentPosition == 2 ? "Options Chain" : "Equity";
+            String message = market + " mein " + symbol + " ka "
+                + product + " " + mode + " research khol raha hoon. "
+                + "Yeh research link hai; live quotes ya guaranteed trading signal nahi.";
             replyText.setText("Jarvis: " + message);
             speak(message);
         } catch (Exception e) {
@@ -295,9 +320,14 @@ public class MainActivity extends Activity {
                    text.contains("namaste") || text.contains("hi")) {
             answer = "Namaste! Aap kaise hain? Main aapki madad ke liye taiyar hoon.";
 
+        } else if (text.contains("futures") || text.contains("future") ||
+                   text.contains("options") || text.contains("option chain") ||
+                   text.contains("f&o") || text.contains("fo")) {
+            answer = "Futures aur Options research ke liye neeche symbol likhein, Futures ya Options Chain chunein, phir India ya USA select karein.";
+
         } else if (text.contains("market") || text.contains("share") ||
                    text.contains("stock") || text.contains("शेयर")) {
-            answer = "Share market analysis ke liye neeche symbol likhkar India ya USA select karein.";
+            answer = "Share market analysis ke liye neeche symbol likhkar Equity, Futures ya Options Chain chunein aur India ya USA select karein.";
 
         } else if (text.contains("google")) {
             answer = "Google khol raha hoon.";
