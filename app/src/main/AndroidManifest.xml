@@ -21,6 +21,11 @@
         android:label="Jarvis"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
+        <service
+            android:name=".WakeWordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
