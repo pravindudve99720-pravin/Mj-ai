@@ -376,7 +376,15 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     replyText.setText(display);
                     statusText.setText("Market data loaded");
-                    speak(product == 2 ? "Options chain load ho gayi hai." : "Market quote load ho gaya hai.");
+                    speak(product == 2 ? "Options chain load ho gayi hai. AI analysis kar raha hoon." : "Market quote load ho gaya hai. AI analysis kar raha hoon.");
+                    String analysisPrompt = "Analyze " + symbol + " for "
+                        + (india ? "Indian market " : "US market ")
+                        + (product == 2 ? "options chain " : product == 1 ? "futures context " : "equity ")
+                        + (analysisMode.getSelectedItemPosition() == 0 ? "intraday" : "long-term")
+                        + ". Use ONLY this retrieved data and state its timestamp/delay limits. "
+                        + "Explain trend, key levels only if supported, risks, and what data is missing. "
+                        + "Do not invent prices or give guaranteed buy/sell calls. Data: " + body.toString();
+                    askAiBrain(analysisPrompt);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
