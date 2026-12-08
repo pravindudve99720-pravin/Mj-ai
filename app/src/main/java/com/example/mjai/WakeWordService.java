@@ -1,0 +1,128 @@
+package com.example.mjai;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+
+import java.util.ArrayList;
+import java.util.Locale;
+
+public class WakeWordService extends Service {
+    private static final String CHANNEL_ID = "jarvis_wake_listener";
+    private static final int NOTIFICATION_ID = 701;
+    private SpeechRecognizer recognizer;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean stopping = false;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createNotificationChannel();
+        Notification notification = new Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("Jarvis wake word active")
+            .setContentText("Say “Hey Jarvis” to open the assistant. Microphone is in use.")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
+            .build();
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIFICATION_ID, notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            stopSelf();
+            return;
+        }
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) {}
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float rmsdB) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() {}
+            @Override public void onError(int error) { scheduleListening(); }
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> matches = results.getStringArrayList(
+                    SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null) {
+                    for (String phrase : matches) {
+                        String normalized = phrase.toLowerCase(Locale.ROOT)
+                            .replaceAll("[^a-z ]", " ").replaceAll("\\s+", " ").trim();
+                        if (normalized.contains("hey jarvis") || normalized.contains("a jarvis")) {
+                            wakeMainActivity();
+                            return;
+                        }
+                    }
+                }
+                scheduleListening();
+            }
+            @Override public void onPartialResults(Bundle partialResults) {}
+            @Override public void onEvent(int eventType, Bundle params) {}
+        });
+        scheduleListening();
+    }
+
+    private void scheduleListening() {
+        if (stopping || recognizer == null) return;
+        handler.postDelayed(() -> {
+            if (stopping || recognizer == null) return;
+            try {
+                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                recognizer.startListening(intent);
+            } catch (Exception ignored) {
+                scheduleListening();
+            }
+        }, 900);
+    }
+
+    private void wakeMainActivity() {
+        stopping = true;
+        handler.removeCallbacksAndMessages(null);
+        Intent open = new Intent(this, MainActivity.class);
+        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        open.putExtra("jarvis_wake_word", true);
+        startActivity(open);
+        stopSelf();
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                "Jarvis wake word", NotificationManager.IMPORTANCE_LOW);
+            getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        }
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        stopping = true;
+        handler.removeCallbacksAndMessages(null);
+        if (recognizer != null) {
+            recognizer.cancel();
+            recognizer.destroy();
+            recognizer = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}
