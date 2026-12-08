@@ -1,4 +1,3 @@
-
 package com.example.mjai;
 
 import android.app.Activity;
