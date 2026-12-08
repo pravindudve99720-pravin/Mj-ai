@@ -5,6 +5,10 @@ package com.example.mjai;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.net.Uri;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.RecognitionListener;
@@ -20,6 +24,16 @@ import android.widget.Toast;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.ArrayAdapter;
+import android.widget.AdapterView;
+import android.widget.FrameLayout;
+import android.text.InputType;
+import android.view.WindowManager;
+import org.json.JSONObject;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.OutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -34,6 +48,8 @@ public class MainActivity extends Activity {
     private EditText symbolInput;
     private Spinner analysisMode;
     private Spinner instrumentType;
+    private Spinner voiceLanguage;
+    private SharedPreferences prefs;
 
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
@@ -43,7 +59,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        prefs = getSharedPreferences("jarvis_settings", MODE_PRIVATE);
         createInterface();
+        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
+        }
 
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
@@ -200,6 +220,27 @@ public class MainActivity extends Activity {
         layout.addView(voiceTestButton);
 
         layout.addView(help);
+
+        TextView controlsTitle = new TextView(this);
+        controlsTitle.setText("PHONE CONTROL");
+        controlsTitle.setTextSize(20);
+        controlsTitle.setTextColor(Color.CYAN);
+        controlsTitle.setTypeface(null, Typeface.BOLD);
+        controlsTitle.setGravity(Gravity.CENTER);
+        controlsTitle.setPadding(8, 22, 8, 10);
+        layout.addView(controlsTitle);
+
+        Button aiSetup = new Button(this);
+        aiSetup.setText("CONNECT AI BRAIN");
+        aiSetup.setOnClickListener(v -> configureAiBackend());
+        layout.addView(aiSetup);
+
+        voiceLanguage = new Spinner(this);
+        String[] languages = {"Auto Hindi / English", "Hindi", "English"};
+        ArrayAdapter<String> languageAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, languages);
+        languageAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        voiceLanguage.setAdapter(languageAdapter);
+        layout.addView(voiceLanguage);
 
         TextView marketTitle = new TextView(this);
         marketTitle.setText("SHARE MARKET ANALYSIS");
@@ -382,6 +423,136 @@ public class MainActivity extends Activity {
 
         replyText.setText("Jarvis: " + answer);
         speak(answer);
+    }
+
+
+    private void configureAiBackend() {
+        EditText endpoint = new EditText(this);
+        endpoint.setSingleLine(true);
+        endpoint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        endpoint.setHint("https://your-server.example/chat");
+        endpoint.setText(prefs.getString("ai_endpoint", ""));
+        new AlertDialog.Builder(this)
+            .setTitle("Connect secure AI backend")
+            .setMessage("Backend URL save karein. API key sirf secure server par rakhein, app/GitHub mein nahi. POST JSON: {message: ...}; response JSON: {reply: ...}.")
+            .setView(endpoint)
+            .setPositiveButton("Save", (d, w) -> {
+                String value = endpoint.getText().toString().trim();
+                if (!value.isEmpty() && value.startsWith("https://")) {
+                    prefs.edit().putString("ai_endpoint", value).apply();
+                    speak("AI backend address save ho gaya.");
+                } else {
+                    Toast.makeText(this, "Secure HTTPS URL enter karein", Toast.LENGTH_LONG).show();
+                }
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void askAiBrain(String question) {
+        String endpoint = prefs.getString("ai_endpoint", "");
+        if (endpoint.isEmpty()) {
+            String msg = "AI brain connect karne ke liye CONNECT AI BRAIN mein apne secure HTTPS backend ka URL save karein. Main abhi basic offline commands chala sakta hoon.";
+            replyText.setText("Jarvis: " + msg);
+            speak(msg);
+            return;
+        }
+        statusText.setText("AI soch raha hai...");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(endpoint).openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(20000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                JSONObject payload = new JSONObject();
+                payload.put("message", question);
+                payload.put("language", "hi-en");
+                try (OutputStream os = connection.getOutputStream()) {
+                    os.write(payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int code = connection.getResponseCode();
+                java.io.InputStream stream = code >= 200 && code < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder response = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) response.append(line);
+                }
+                if (code < 200 || code >= 300) throw new Exception("Server HTTP " + code);
+                JSONObject json = new JSONObject(response.toString());
+                String reply = json.optString("reply", "").trim();
+                if (reply.isEmpty()) throw new Exception("Backend response mein reply field nahi hai");
+                runOnUiThread(() -> {
+                    replyText.setText("Jarvis: " + reply);
+                    statusText.setText("Jarvis ready hai");
+                    speak(reply);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    String msg = "AI server connect nahi hua. Backend URL aur server check karein.";
+                    replyText.setText("Jarvis: " + msg);
+                    statusText.setText("AI connection error");
+                    speak(msg);
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
+    }
+
+    private boolean handlePhoneCommand(String command) {
+        String c = command.toLowerCase(Locale.ROOT);
+        try {
+            if (c.contains("call ") || c.contains("phone karo") || c.contains("dial ")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\+?\\d[\\d \\-]{5,})").matcher(command);
+                if (!m.find()) {
+                    speak("Call karne ke liye number boliye. Main dialer kholunga; call aap confirm karenge.");
+                    return true;
+                }
+                String number = m.group(1).replaceAll("[^+0-9]", "");
+                Intent dial = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number)));
+                startActivity(dial);
+                speak("Dialer khol diya hai. Call aap confirm karein.");
+                return true;
+            }
+            if (c.contains("sms") || c.contains("message bhejo") || c.contains("text message")) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\+?\\d[\\d \\-]{5,})").matcher(command);
+                String number = m.find() ? m.group(1).replaceAll("[^+0-9]", "") : "";
+                Intent sms = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)));
+                startActivity(sms);
+                speak("SMS composer khol diya hai. Message check karke aap send karein.");
+                return true;
+            }
+            String[][] apps = {
+                {"youtube", "com.google.android.youtube"}, {"whatsapp", "com.whatsapp"},
+                {"chrome", "com.android.chrome"}, {"camera", "com.android.camera2"},
+                {"maps", "com.google.android.apps.maps"}, {"settings", "com.android.settings"},
+                {"instagram", "com.instagram.android"}, {"gmail", "com.google.android.gm"},
+                {"google", "com.google.android.googlequicksearchbox"}
+            };
+            for (String[] app : apps) {
+                if (c.contains(app[0]) && (c.contains("open") || c.contains("kholo") || c.contains("chalao"))) {
+                    Intent launch = getPackageManager().getLaunchIntentForPackage(app[1]);
+                    if (launch == null) {
+                        speak(app[0] + " app phone mein install nahi hai.");
+                    } else {
+                        startActivity(launch);
+                        speak(app[0] + " khol raha hoon.");
+                    }
+                    return true;
+                }
+            }
+        } catch (ActivityNotFoundException e) {
+            speak("Yeh app ya action phone par available nahi hai.");
+            return true;
+        } catch (Exception e) {
+            speak("Phone command complete nahi ho paya.");
+            return true;
+        }
+        return false;
     }
 
     private void speak(String message) {
