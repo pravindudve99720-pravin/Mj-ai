@@ -293,53 +293,89 @@ public class MainActivity extends Activity {
     }
 
     private void openMarketResearch(boolean india) {
-        String symbol = symbolInput.getText().toString().trim();
+        String symbol = symbolInput.getText().toString().trim().toUpperCase(Locale.ROOT)
+            .replaceAll("[^A-Z0-9._-]", "");
         if (symbol.isEmpty()) {
             Toast.makeText(this, "Pehle stock symbol likhein", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        symbol = symbol.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9._-]", "");
-        if (symbol.isEmpty()) {
-            Toast.makeText(this, "Valid stock symbol likhein", Toast.LENGTH_SHORT).show();
+        String endpoint = prefs.getString("ai_endpoint", "");
+        String token = prefs.getString("ai_app_token", "");
+        if (endpoint.isEmpty() || token.isEmpty()) {
+            speak("Market data ke liye pehle Connect AI Brain mein backend URL aur app token save karein.");
             return;
         }
-
-        String exchangeSymbol = india ? "NSE:" + symbol : symbol;
-        String mode = analysisMode.getSelectedItemPosition() == 0
-            ? "intraday" : "long-term";
-        int instrumentPosition = instrumentType.getSelectedItemPosition();
-        String instrument = instrumentPosition == 1 ? "futures contract"
-            : instrumentPosition == 2 ? "options chain calls puts CE PE strike price expiry open interest volume implied volatility Greeks"
-            : "equity shares";
-        String query = exchangeSymbol + " " + instrument + " " + mode
-            + " analysis price chart fundamentals risks";
-        if (india && instrumentPosition == 2) {
-            query += " NSE option chain";
-        } else if (india && instrumentPosition == 1) {
-            query += " NSE stock futures expiry";
-        } else if (!india && instrumentPosition == 2) {
-            query += " options chain calls puts";
-        } else if (!india && instrumentPosition == 1) {
-            query += " futures contract expiry";
-        }
-        try {
-            String url = "https://www.google.com/search?q="
-                + java.net.URLEncoder.encode(query, "UTF-8");
-            Intent browser = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
-            startActivity(browser);
-            String market = india ? "Indian market" : "US market";
-            String product = instrumentPosition == 1 ? "Futures"
-                : instrumentPosition == 2 ? "Options Chain" : "Equity";
-            String message = market + " mein " + symbol + " ka "
-                + product + " " + mode + " research khol raha hoon. "
-                + "Yeh research link hai; live quotes ya guaranteed trading signal nahi.";
-            replyText.setText("Jarvis: " + message);
-            speak(message);
-        } catch (Exception e) {
-            Toast.makeText(this, "Market research open nahi ho paya",
-                Toast.LENGTH_SHORT).show();
-        }
+        int product = instrumentType.getSelectedItemPosition();
+        String exchange = india ? "india" : "us";
+        String path = product == 2 ? "/market/options" : "/market/quote";
+        String querySymbol = symbol;
+        String url = endpoint.replaceAll("/chat$", "") + path + "?symbol="
+            + Uri.encode(querySymbol) + "&exchange=" + exchange;
+        statusText.setText("Market data load ho raha hai...");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(25000);
+                connection.setRequestProperty("X-Jarvis-Token", token);
+                int code = connection.getResponseCode();
+                java.io.InputStream stream = code >= 200 && code < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                        stream, java.nio.charset.StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
+                }
+                if (code < 200 || code >= 300) {
+                    JSONObject error = new JSONObject(body.toString());
+                    throw new Exception(error.optString("detail", "Market API HTTP " + code));
+                }
+                JSONObject data = new JSONObject(body.toString());
+                String result;
+                if (product == 2) {
+                    result = "OPTIONS CHAIN " + data.optString("symbol") + "\nExpiry: "
+                        + data.optString("expiry") + "\nCalls: "
+                        + data.optJSONArray("calls").length() + " | Puts: "
+                        + data.optJSONArray("puts").length()
+                        + "\n\n" + data.optJSONArray("calls").toString()
+                        + "\n\nPUTS\n" + data.optJSONArray("puts").toString()
+                        + "\n\n" + data.optString("delay_notice");
+                } else {
+                    double price = data.optDouble("price", Double.NaN);
+                    double change = data.optDouble("change", Double.NaN);
+                    double pct = data.optDouble("change_percent", Double.NaN);
+                    result = data.optString("symbol") + " price: "
+                        + (Double.isNaN(price) ? "N/A" : String.format(Locale.US, "%.2f", price))
+                        + " " + data.optString("currency", "")
+                        + "\nChange: " + (Double.isNaN(change) ? "N/A" : String.format(Locale.US, "%.2f (%.2f%%)", change, pct))
+                        + "\nDay high: " + data.optString("day_high")
+                        + " | Low: " + data.optString("day_low")
+                        + "\n" + data.optString("delay_notice");
+                    if (product == 1) result += "\nNote: This is the underlying share quote, not a live futures contract quote.";
+                    result += "\n\nJarvis AI se analysis ke liye poochhein: " + symbol
+                        + " ka " + (analysisMode.getSelectedItemPosition() == 0 ? "intraday" : "long-term")
+                        + " analysis karo. Quote: " + data.toString();
+                }
+                final String display = result;
+                runOnUiThread(() -> {
+                    replyText.setText(display);
+                    statusText.setText("Market data loaded");
+                    speak(product == 2 ? "Options chain load ho gayi hai." : "Market quote load ho gaya hai.");
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    String msg = "Market data nahi mila: " + e.getMessage();
+                    replyText.setText("Jarvis: " + msg);
+                    statusText.setText("Market data error");
+                    speak(msg);
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }).start();
     }
 
     private void startListening() {
