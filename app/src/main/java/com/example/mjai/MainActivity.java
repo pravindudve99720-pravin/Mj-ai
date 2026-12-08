@@ -19,6 +19,12 @@ import android.widget.LinearLayout;
 import android.view.Gravity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
+import android.graphics.RectF;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Toast;
 import android.widget.EditText;
@@ -148,7 +154,7 @@ public class MainActivity extends Activity {
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
         layout.setPadding(28, 35, 28, 35);
-        layout.setBackgroundColor(Color.rgb(10, 18, 35));
+        layout.setBackgroundColor(Color.TRANSPARENT);
 
         TextView title = new TextView(this);
         title.setText("M J - A I");
@@ -293,7 +299,74 @@ public class MainActivity extends Activity {
         layout.addView(indiaButton);
         layout.addView(usaButton);
 
-        setContentView(layout);
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(3, 8, 20));
+        root.addView(new AnimatedOrbBackground(this), new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(layout, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+    }
+
+
+    // Original animated Jarvis-style HUD background: pulsing energy core and rotating rings.
+    private static class AnimatedOrbBackground extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF oval = new RectF();
+        private final long started = android.os.SystemClock.uptimeMillis();
+
+        AnimatedOrbBackground(Activity activity) { super(activity); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(), h = getHeight();
+            float cx = w * 0.5f, cy = h * 0.43f;
+            float t = (android.os.SystemClock.uptimeMillis() - started) / 1000f;
+            float pulse = 1f + 0.07f * (float)Math.sin(t * 2.4f);
+            float radius = Math.min(w, h) * 0.19f * pulse;
+
+            paint.setShader(new RadialGradient(cx, cy, radius * 2.1f,
+                new int[]{0x5530DFFF, 0x222080FF, 0x00102050},
+                null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, radius * 2.1f, paint);
+            paint.setShader(null);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2.2f);
+            paint.setColor(0xAA32DFFF);
+            canvas.save();
+            canvas.rotate(t * 24f, cx, cy);
+            oval.set(cx - radius * 1.55f, cy - radius * 0.52f,
+                     cx + radius * 1.55f, cy + radius * 0.52f);
+            canvas.drawOval(oval, paint);
+            canvas.restore();
+
+            canvas.save();
+            canvas.rotate(-t * 17f, cx, cy);
+            oval.set(cx - radius * 1.28f, cy - radius * 0.78f,
+                     cx + radius * 1.28f, cy + radius * 0.78f);
+            paint.setColor(0x773CA9FF);
+            canvas.drawOval(oval, paint);
+            canvas.restore();
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new RadialGradient(cx, cy, radius,
+                new int[]{0xEEB8FFFF, 0xCC19BFFF, 0x66305BFF, 0x00203090},
+                null, Shader.TileMode.CLAMP));
+            canvas.drawCircle(cx, cy, radius, paint);
+            paint.setShader(null);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.4f);
+            paint.setColor(0x6636D9FF);
+            for (int i = 0; i < 3; i++) {
+                float y = h * (0.18f + i * 0.075f);
+                canvas.drawLine(w * 0.08f, y, w * 0.28f, y, paint);
+                canvas.drawLine(w * 0.72f, y, w * 0.92f, y, paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+            postInvalidateDelayed(40);
+        }
     }
 
     private void openMarketResearch(boolean india) {
