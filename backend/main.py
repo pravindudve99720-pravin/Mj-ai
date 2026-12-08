@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from openai import OpenAI
 import yfinance as yf
 
-app = FastAPI(title="Jarvis AI Backend", version="1.1.0")
+app = FastAPI(title="Jarvis AI Backend", version="1.2.0")
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-astra")
 
 
@@ -35,91 +35,9 @@ def yahoo_symbol(symbol: str, exchange: str) -> str:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "jarvis-ai", "version": "1.1.0"}
+    return {"status": "ok", "service": "jarvis-ai", "version": "1.2.0"}
 
 
-
-def groww_request(path: str, params: dict | None = None):
-    access_token = os.environ.get("GROWW_ACCESS_TOKEN", "").strip()
-    if not access_token:
-        raise HTTPException(status_code=503, detail="Groww API access token is not configured in Render (GROWW_ACCESS_TOKEN)")
-    from urllib.parse import urlencode
-    import urllib.request
-    url = "https://api.groww.in" + path
-    if params:
-        url += "?" + urlencode(params)
-    request = urllib.request.Request(url, headers={
-        "Accept": "application/json",
-        "Authorization": "Bearer " + access_token,
-        "X-API-VERSION": "1.0",
-    })
-    try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            import json
-            data = json.loads(response.read().decode("utf-8"))
-    except Exception:
-        raise HTTPException(status_code=502, detail="Groww API request failed; check token, subscription and instrument")
-    if data.get("status") != "SUCCESS":
-        raise HTTPException(status_code=502, detail="Groww API returned FAILURE")
-    return data.get("payload", data)
-
-
-def groww_nearest_expiry(exchange: str, underlying: str) -> str:
-    import csv
-    import io
-    import urllib.request
-    try:
-        request = urllib.request.Request(
-            "https://growwapi-assets.groww.in/instruments/instrument.csv",
-            headers={"User-Agent": "JarvisAI/1.0"}
-        )
-        with urllib.request.urlopen(request, timeout=25) as response:
-            rows = csv.DictReader(io.StringIO(response.read().decode("utf-8")))
-            today = datetime.now().date()
-            expiries = sorted({
-                row.get("expiry_date", "")
-                for row in rows
-                if row.get("exchange") == exchange
-                and row.get("segment") == "FNO"
-                and (row.get("underlying_symbol") or "").upper() == underlying.upper()
-                and row.get("expiry_date")
-                and row.get("expiry_date") >= today.isoformat()
-            })
-        if not expiries:
-            raise HTTPException(status_code=404, detail="No upcoming Groww F&O expiry found for this underlying")
-        return expiries[0]
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=502, detail="Could not load Groww instrument expiry list")
-
-
-def groww_options_payload(exchange: str, underlying: str, expiry_date: str):
-    from urllib.parse import quote
-    payload = groww_request(
-        "/v1/option-chain/exchange/" + quote(exchange, safe="") +
-        "/underlying/" + quote(underlying, safe=""),
-        {"expiry_date": expiry_date}
-    )
-    strikes = payload.get("strikes", {})
-    calls, puts = [], []
-    if isinstance(strikes, dict):
-        for strike, contracts in strikes.items():
-            if not isinstance(contracts, dict):
-                continue
-            for side, target in (("CE", calls), ("PE", puts)):
-                contract = contracts.get(side)
-                if isinstance(contract, dict):
-                    target.append({"strike": strike, **contract})
-    return {
-        "symbol": underlying,
-        "expiry": expiry_date,
-        "underlying_ltp": payload.get("underlying_ltp"),
-        "calls": calls,
-        "puts": puts,
-        "provider": "Groww Trading API",
-        "delay_notice": "Groww API live F&O data; verify the latest quote in Groww before trading."
-    }
 
 
 @app.get("/market/quote")
@@ -129,24 +47,6 @@ def market_quote(
     x_jarvis_token: str = Header(default=""),
 ):
     require_token(x_jarvis_token)
-    if exchange.lower() == "india":
-        payload = groww_request("/v1/live-data/quote", {"exchange": "NSE", "segment": "CASH", "trading_symbol": symbol.upper()})
-        return {
-            "symbol": symbol.upper(),
-            "exchange": "NSE",
-            "price": payload.get("last_price", payload.get("price")),
-            "previous_close": payload.get("close"),
-            "change": payload.get("day_change"),
-            "change_percent": payload.get("day_change_perc"),
-            "currency": "INR",
-            "day_high": payload.get("high"),
-            "day_low": payload.get("low"),
-            "volume": payload.get("volume"),
-            "open_interest": payload.get("open_interest"),
-            "provider": "Groww Trading API",
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "delay_notice": "Groww live market data; verify the quote in Groww before trading."
-        }
     ticker_symbol = yahoo_symbol(symbol, exchange)
     try:
         ticker = yf.Ticker(ticker_symbol)
@@ -189,9 +89,6 @@ def market_options(
     x_jarvis_token: str = Header(default=""),
 ):
     require_token(x_jarvis_token)
-    if exchange.lower() == "india":
-        nearest = groww_nearest_expiry("NSE", symbol.upper())
-        return groww_options_payload("NSE", symbol.upper(), nearest)
     ticker_symbol = yahoo_symbol(symbol, exchange)
     try:
         ticker = yf.Ticker(ticker_symbol)
@@ -220,7 +117,7 @@ def market_options(
             "calls": rows(chain.calls),
             "puts": rows(chain.puts),
             "provider": "Yahoo Finance via yfinance",
-            "delay_notice": "Options data may be delayed and is not an execution quote."
+            "delay_notice": "Free Yahoo Finance options data may be delayed or unavailable for some symbols, especially Indian NSE contracts; this is not an execution quote."
         }
     except HTTPException:
         raise
