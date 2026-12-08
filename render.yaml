@@ -11,3 +11,5 @@ services:
         sync: false
       - key: OPENAI_MODEL
         value: gpt-6.2-astra
+      - key: JARVIS_APP_TOKEN
+        sync: false
