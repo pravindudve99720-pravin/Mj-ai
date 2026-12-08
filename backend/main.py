@@ -1,32 +1,133 @@
 import os
-from fastapi import FastAPI, HTTPException, Header
+from datetime import datetime, timezone
+from fastapi import FastAPI, HTTPException, Header, Query
 from pydantic import BaseModel, Field
 from openai import OpenAI
+import yfinance as yf
 
-app = FastAPI(title="Jarvis AI Backend", version="1.0.0")
-client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
+app = FastAPI(title="Jarvis AI Backend", version="1.1.0")
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-astra")
-APP_TOKEN = os.environ.get("JARVIS_APP_TOKEN", "")
+
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
     language: str = Field(default="hi-en", max_length=16)
 
+
 class ChatResponse(BaseModel):
     reply: str
 
+
+def require_token(token: str):
+    expected = os.environ.get("JARVIS_APP_TOKEN", "")
+    if not expected or token != expected:
+        raise HTTPException(status_code=401, detail="Invalid app token")
+
+
+def yahoo_symbol(symbol: str, exchange: str) -> str:
+    clean = "".join(c for c in symbol.upper().strip() if c.isalnum() or c in ".-_")
+    if not clean:
+        raise HTTPException(status_code=400, detail="Invalid symbol")
+    if exchange.lower() == "india" and not clean.endswith((".NS", ".BO")):
+        return clean + ".NS"
+    return clean
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "jarvis-ai"}
+    return {"status": "ok", "service": "jarvis-ai", "version": "1.1.0"}
+
+
+@app.get("/market/quote")
+def market_quote(
+    symbol: str = Query(min_length=1, max_length=24),
+    exchange: str = Query(default="india", pattern="^(india|us)$"),
+    x_jarvis_token: str = Header(default=""),
+):
+    require_token(x_jarvis_token)
+    ticker_symbol = yahoo_symbol(symbol, exchange)
+    try:
+        ticker = yf.Ticker(ticker_symbol)
+        info = ticker.fast_info
+        price = info.get("last_price")
+        previous = info.get("previous_close")
+        if price is None:
+            history = ticker.history(period="5d", interval="1d")
+            if history.empty:
+                raise HTTPException(status_code=404, detail="No quote found for this symbol")
+            price = float(history["Close"].dropna().iloc[-1])
+            previous = float(history["Close"].dropna().iloc[-2]) if len(history["Close"].dropna()) > 1 else None
+        change = float(price - previous) if previous is not None else None
+        change_pct = (change / float(previous) * 100) if change is not None and previous else None
+        return {
+            "symbol": ticker_symbol,
+            "exchange": exchange.upper(),
+            "price": float(price),
+            "previous_close": float(previous) if previous is not None else None,
+            "change": change,
+            "change_percent": change_pct,
+            "currency": info.get("currency"),
+            "day_high": info.get("day_high"),
+            "day_low": info.get("day_low"),
+            "volume": info.get("three_month_average_volume"),
+            "provider": "Yahoo Finance via yfinance",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "delay_notice": "Market data may be delayed; verify with your broker before trading."
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=502, detail="Market quote provider unavailable")
+
+
+@app.get("/market/options")
+def market_options(
+    symbol: str = Query(min_length=1, max_length=24),
+    exchange: str = Query(default="us", pattern="^(india|us)$"),
+    x_jarvis_token: str = Header(default=""),
+):
+    require_token(x_jarvis_token)
+    if exchange.lower() == "india":
+        raise HTTPException(
+            status_code=501,
+            detail="Live NSE option-chain data is not enabled. A licensed NSE market-data provider is required."
+        )
+    ticker_symbol = yahoo_symbol(symbol, exchange)
+    try:
+        ticker = yf.Ticker(ticker_symbol)
+        expiries = list(ticker.options)
+        if not expiries:
+            raise HTTPException(status_code=404, detail="No listed options found")
+        expiry = expiries[0]
+        chain = ticker.option_chain(expiry)
+        def rows(frame):
+            return [
+                {key: (None if str(row.get(key)) == "nan" else row.get(key))
+                 for key in ("contractSymbol", "strike", "lastPrice", "bid", "ask", "volume", "openInterest", "impliedVolatility")}
+                for _, row in frame.head(20).iterrows()
+            ]
+        return {
+            "symbol": ticker_symbol,
+            "expiry": expiry,
+            "available_expiries": expiries,
+            "calls": rows(chain.calls),
+            "puts": rows(chain.puts),
+            "provider": "Yahoo Finance via yfinance",
+            "delay_notice": "Options data may be delayed and is not an execution quote."
+        }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=502, detail="Options provider unavailable")
+
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(body: ChatRequest, x_jarvis_token: str = Header(default="")):
-    expected_token = os.environ.get("JARVIS_APP_TOKEN", "")
-    if not expected_token or x_jarvis_token != expected_token:
-        raise HTTPException(status_code=401, detail="Invalid app token")
+    require_token(x_jarvis_token)
     if not os.environ.get("OPENAI_API_KEY"):
         raise HTTPException(status_code=503, detail="Server AI key is not configured")
     try:
+        client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
         response = client.responses.create(
             model=MODEL,
             instructions=(
