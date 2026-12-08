@@ -352,10 +352,18 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,
-            "hi-IN");
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,
-            "hi-IN");
+        int langChoice = voiceLanguage == null ? 0 : voiceLanguage.getSelectedItemPosition();
+        if (langChoice == 1) {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+        } else if (langChoice == 2) {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
+        } else {
+            // Language detection is supported only by some recognition services.
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "");
+            intent.putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true);
+            intent.putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
+                new String[]{"hi-IN", "en-IN"});
+        }
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT,
             "Jarvis ko command dein");
 
@@ -416,9 +424,11 @@ public class MainActivity extends Activity {
                    text.contains("kaun ho")) {
             answer = "Main Jarvis hoon, aapka personal voice assistant.";
 
+        } else if (handlePhoneCommand(command)) {
+            return;
         } else {
-            answer = "Maine suna: " + command +
-                ". Is command ke liye mujhe abhi aur features chahiye.";
+            askAiBrain(command);
+            return;
         }
 
         replyText.setText("Jarvis: " + answer);
