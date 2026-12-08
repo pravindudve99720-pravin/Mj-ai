@@ -101,11 +101,18 @@ def market_options(
         expiry = expiries[0]
         chain = ticker.option_chain(expiry)
         def rows(frame):
-            return [
-                {key: (None if str(row.get(key)) == "nan" else row.get(key))
-                 for key in ("contractSymbol", "strike", "lastPrice", "bid", "ask", "volume", "openInterest", "impliedVolatility")}
-                for _, row in frame.head(20).iterrows()
-            ]
+            result = []
+            for _, row in frame.head(20).iterrows():
+                item = {}
+                for key in ("contractSymbol", "strike", "lastPrice", "bid", "ask", "volume", "openInterest", "impliedVolatility"):
+                    value = row.get(key)
+                    if hasattr(value, "item"):
+                        value = value.item()
+                    if value is None or (isinstance(value, float) and value != value):
+                        value = None
+                    item[key] = value
+                result.append(item)
+            return result
         return {
             "symbol": ticker_symbol,
             "expiry": expiry,
