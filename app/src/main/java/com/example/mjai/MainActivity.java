@@ -219,6 +219,19 @@ public class MainActivity extends Activity {
             speak("स्वागत है सर। सुरक्षा प्रणालियाँ सक्रिय हैं। सभी सिस्टम आपके आदेश के लिए तैयार हैं।"));
         layout.addView(voiceTestButton);
 
+        Button wakeButton = new Button(this);
+        wakeButton.setText("ENABLE HEY JARVIS (BACKGROUND)");
+        wakeButton.setOnClickListener(v -> enableWakeWord());
+        layout.addView(wakeButton);
+
+        Button stopWakeButton = new Button(this);
+        stopWakeButton.setText("STOP WAKE WORD");
+        stopWakeButton.setOnClickListener(v -> {
+            stopService(new Intent(this, WakeWordService.class));
+            speak("Wake word band kar diya hai.");
+        });
+        layout.addView(stopWakeButton);
+
         layout.addView(help);
 
         TextView controlsTitle = new TextView(this);
@@ -376,6 +389,37 @@ public class MainActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         }).start();
+    }
+
+    private void enableWakeWord() {
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
+            Toast.makeText(this, "Microphone permission allow karke phir enable karein.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 102);
+        }
+        Intent service = new Intent(this, WakeWordService.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(service);
+        } else {
+            startService(service);
+        }
+        speak("Hey Jarvis wake word active kar diya. Background microphone notification dikhega.");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("jarvis_wake_word", false)) {
+            startListening();
+        }
     }
 
     private void startListening() {
