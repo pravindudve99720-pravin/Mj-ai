@@ -190,8 +190,6 @@ def market_options(
 ):
     require_token(x_jarvis_token)
     if exchange.lower() == "india":
-        expiry = Query  # placeholder removed below
-        expiry_date = None
         nearest = groww_nearest_expiry("NSE", symbol.upper())
         return groww_options_payload("NSE", symbol.upper(), nearest)
     ticker_symbol = yahoo_symbol(symbol, exchange)
