@@ -248,6 +248,11 @@ public class MainActivity extends Activity {
         aiSetup.setOnClickListener(v -> configureAiBackend());
         layout.addView(aiSetup);
 
+        Button aiTest = new Button(this);
+        aiTest.setText("TEST AI BRAIN CONNECTION");
+        aiTest.setOnClickListener(v -> askAiBrain("Reply in Hindi: Jarvis connection test successful. Say hello briefly."));
+        layout.addView(aiTest);
+
         voiceLanguage = new Spinner(this);
         String[] languages = {"Auto Hindi / English", "Hindi", "English"};
         ArrayAdapter<String> languageAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, languages);
@@ -531,8 +536,8 @@ public class MainActivity extends Activity {
         EditText endpoint = new EditText(this);
         endpoint.setSingleLine(true);
         endpoint.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        endpoint.setHint("https://your-service.onrender.com/chat");
-        endpoint.setText(prefs.getString("ai_endpoint", ""));
+        endpoint.setHint("https://jarvis-ai-backend-h31c.onrender.com/chat");
+        endpoint.setText(prefs.getString("ai_endpoint", "https://jarvis-ai-backend-h31c.onrender.com/chat"));
         EditText appToken = new EditText(this);
         appToken.setSingleLine(true);
         appToken.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
