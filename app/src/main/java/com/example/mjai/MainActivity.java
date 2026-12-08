@@ -64,7 +64,8 @@ public class MainActivity extends Activity {
                         for (android.speech.tts.Voice voice : tts.getVoices()) {
                             String voiceName = voice.getName().toLowerCase(Locale.ROOT);
                             if (voice.getLocale().getLanguage().equals("hi")
-                                    && voiceName.contains("male")) {
+                                    && voiceName.contains("male")
+                                    && !voiceName.contains("female")) {
                                 tts.setVoice(voice);
                                 break;
                             }
