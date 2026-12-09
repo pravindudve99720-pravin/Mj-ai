@@ -686,11 +686,12 @@ public class MainActivity extends Activity {
         if (endpoint == null || endpoint.trim().isEmpty()) {
             endpoint = "https://jarvis-ai-backend-h31c.onrender.com/chat";
         }
+        final String endpointUrl = endpoint;
         statusText.setText("AI soch raha hai...");
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
-                connection = (HttpURLConnection) new URL(endpoint).openConnection();
+                connection = (HttpURLConnection) new URL(endpointUrl).openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(12000);
                 connection.setReadTimeout(20000);
