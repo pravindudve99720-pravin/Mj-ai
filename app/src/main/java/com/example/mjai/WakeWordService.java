@@ -21,14 +21,54 @@ public class WakeWordService extends Service {
     private static final String CHANNEL_ID = "jarvis_wake_listener";
     public static final String ACTION_STOP = "com.example.mjai.ACTION_STOP_WAKE";
     private static final int NOTIFICATION_ID = 701;
+
     private SpeechRecognizer recognizer;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean stopping = false;
+    private boolean started = false;
 
     @Override
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
+        // Do not start the microphone here. Android calls onCreate before
+        // onStartCommand, including when the notification Stop action is tapped.
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+                .edit().putBoolean("wake_enabled", false).apply();
+            stopping = true;
+            handler.removeCallbacksAndMessages(null);
+            if (recognizer != null) {
+                try { recognizer.cancel(); } catch (Exception ignored) {}
+                recognizer.destroy();
+                recognizer = null;
+            }
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        boolean enabled = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+            .getBoolean("wake_enabled", true);
+        if (!enabled) {
+            stopping = true;
+            handler.removeCallbacksAndMessages(null);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        if (!started) {
+            started = true;
+            startWakeWordListening();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void startWakeWordListening() {
         Notification notification = new Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Jarvis wake word active")
             .setContentText("Say “Hey Jarvis” to open the assistant. Microphone is in use.")
@@ -40,16 +80,20 @@ public class WakeWordService extends Service {
                     (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0)
                         | android.app.PendingIntent.FLAG_UPDATE_CURRENT))
             .build();
+
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification,
                 android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } else {
             startForeground(NOTIFICATION_ID, notification);
         }
+
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            stopForeground(true);
             stopSelf();
             return;
         }
+
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle params) {}
@@ -58,13 +102,15 @@ public class WakeWordService extends Service {
             @Override public void onBufferReceived(byte[] buffer) {}
             @Override public void onEndOfSpeech() {}
             @Override public void onError(int error) { scheduleListening(); }
+
             @Override public void onResults(Bundle results) {
                 ArrayList<String> matches = results.getStringArrayList(
                     SpeechRecognizer.RESULTS_RECOGNITION);
                 if (matches != null) {
                     for (String phrase : matches) {
                         String normalized = phrase.toLowerCase(Locale.ROOT)
-                            .replaceAll("[^\\p{L} ]", " ").replaceAll("\\s+", " ").trim();
+                            .replaceAll("[^\\p{L} ]", " ")
+                            .replaceAll("\\s+", " ").trim();
                         if (normalized.contains("hey jarvis") || normalized.contains("a jarvis")
                                 || normalized.contains("jarvis")
                                 || normalized.contains("हे जार्विस")
@@ -77,6 +123,7 @@ public class WakeWordService extends Service {
                 }
                 scheduleListening();
             }
+
             @Override public void onPartialResults(Bundle partialResults) {}
             @Override public void onEvent(int eventType, Bundle params) {}
         });
@@ -123,24 +170,11 @@ public class WakeWordService extends Service {
         }
     }
 
-    @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-                .edit().putBoolean("wake_enabled", false).apply();
-            stopping = true;
-            handler.removeCallbacksAndMessages(null);
-            stopForeground(true);
-            stopSelf();
-            return START_NOT_STICKY;
-        }
-        return START_STICKY;
-    }
-
     @Override public void onDestroy() {
         stopping = true;
         handler.removeCallbacksAndMessages(null);
         if (recognizer != null) {
-            recognizer.cancel();
+            try { recognizer.cancel(); } catch (Exception ignored) {}
             recognizer.destroy();
             recognizer = null;
         }
