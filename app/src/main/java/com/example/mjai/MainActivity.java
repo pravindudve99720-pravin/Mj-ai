@@ -316,62 +316,81 @@ public class MainActivity extends Activity {
     }
 
 
-    // Original animated Jarvis-style HUD background: pulsing energy core and rotating rings.
+    // Animated Iron-Man-inspired HUD: concentric scanner, segmented arcs and side telemetry.
     private static class AnimatedOrbBackground extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF oval = new RectF();
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
         private final long started = android.os.SystemClock.uptimeMillis();
+        AnimatedOrbBackground(Activity a) { super(a); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
 
-        AnimatedOrbBackground(Activity activity) { super(activity); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
-
-        @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float w = getWidth(), h = getHeight();
-            float cx = w * 0.5f, cy = h * 0.43f;
-            float t = (android.os.SystemClock.uptimeMillis() - started) / 1000f;
-            float pulse = 1f + 0.07f * (float)Math.sin(t * 2.4f);
-            float radius = Math.min(w, h) * 0.19f * pulse;
-
-            paint.setShader(new RadialGradient(cx, cy, radius * 2.1f,
-                new int[]{0x5530DFFF, 0x222080FF, 0x00102050},
-                null, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, radius * 2.1f, paint);
-            paint.setShader(null);
-
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2.2f);
-            paint.setColor(0xAA32DFFF);
-            canvas.save();
-            canvas.rotate(t * 24f, cx, cy);
-            oval.set(cx - radius * 1.55f, cy - radius * 0.52f,
-                     cx + radius * 1.55f, cy + radius * 0.52f);
-            canvas.drawOval(oval, paint);
-            canvas.restore();
-
-            canvas.save();
-            canvas.rotate(-t * 17f, cx, cy);
-            oval.set(cx - radius * 1.28f, cy - radius * 0.78f,
-                     cx + radius * 1.28f, cy + radius * 0.78f);
-            paint.setColor(0x773CA9FF);
-            canvas.drawOval(oval, paint);
-            canvas.restore();
-
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(cx, cy, radius,
-                new int[]{0xEEB8FFFF, 0xCC19BFFF, 0x66305BFF, 0x00203090},
-                null, Shader.TileMode.CLAMP));
-            canvas.drawCircle(cx, cy, radius, paint);
-            paint.setShader(null);
-
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.4f);
-            paint.setColor(0x6636D9FF);
-            for (int i = 0; i < 3; i++) {
-                float y = h * (0.18f + i * 0.075f);
-                canvas.drawLine(w * 0.08f, y, w * 0.28f, y, paint);
-                canvas.drawLine(w * 0.72f, y, w * 0.92f, y, paint);
+        private void line(Canvas c, float x1, float y1, float x2, float y2, int color, float sw) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(color); p.setShader(null);
+            c.drawLine(x1,y1,x2,y2,p);
+        }
+        private void circle(Canvas c,float x,float y,float rad,int color,float sw) {
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(sw); p.setColor(color); p.setShader(null);
+            c.drawCircle(x,y,rad,p);
+        }
+        private void label(Canvas c,String s,float x,float y,float size,int color) {
+            p.setStyle(Paint.Style.FILL); p.setShader(null); p.setColor(color); p.setTextSize(size);
+            p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD)); c.drawText(s,x,y,p);
+        }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float w=getWidth(), h=getHeight(), t=(android.os.SystemClock.uptimeMillis()-started)/1000f;
+            c.drawColor(Color.rgb(1,8,15));
+            // Subtle technical grid and edge telemetry.
+            for(int x=0;x<w;x+=34) line(c,x,0,x,h,0x0928DCEB,0.6f);
+            for(int y=0;y<h;y+=34) line(c,0,y,w,y,0x0928DCEB,0.6f);
+            float cx=w*.5f, cy=Math.min(h*.34f,w*.53f), base=Math.min(w*.36f,h*.22f);
+            float pulse=1f+.035f*(float)Math.sin(t*2.2f), core=base*.43f*pulse;
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new RadialGradient(cx,cy,base*1.8f,new int[]{0x4430EFFF,0x1820A9C8,0x00102030},null,Shader.TileMode.CLAMP));
+            c.drawCircle(cx,cy,base*1.8f,p); p.setShader(null);
+            // Main rotating rings.
+            for(int i=0;i<5;i++) circle(c,cx,cy,base*(.58f+i*.19f),i%2==0?0xAA19DCEB:0x5533AFC5,i==2?2.5f:1.2f);
+            c.save(); c.rotate(t*22f,cx,cy);
+            for(int i=0;i<72;i++) {
+                double a=Math.PI*2*i/72; float inner=base*1.34f, outer=inner+(i%3==0?13:5);
+                line(c,cx+(float)Math.cos(a)*inner,cy+(float)Math.sin(a)*inner,
+                    cx+(float)Math.cos(a)*outer,cy+(float)Math.sin(a)*outer,i%6==0?0xFFFF9B35:0x9935DCEB,i%6==0?2.2f:1f);
             }
-            paint.setStyle(Paint.Style.FILL);
+            r.set(cx-base*1.15f,cy-base*.35f,cx+base*1.15f,cy+base*.35f);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xBB26E8F2);c.drawArc(r,0,260,false,p);
+            c.restore();
+            c.save(); c.rotate(-t*31f,cx,cy);
+            r.set(cx-base*.92f,cy-base*.92f,cx+base*.92f,cy+base*.92f);
+            p.setStrokeWidth(2);p.setColor(0xAAFF9D36);c.drawArc(r,35,105,false,p);
+            r.set(cx-base*1.48f,cy-base*1.48f,cx+base*1.48f,cy+base*1.48f);
+            p.setStrokeWidth(3);p.setColor(0x8836DDEB);c.drawArc(r,190,75,false,p);c.restore();
+            // Energy core.
+            p.setStyle(Paint.Style.FILL);p.setShader(new RadialGradient(cx,cy,core,new int[]{0xFFFFFFFF,0xFF9AFBFF,0xFF19BFCF,0x0010A0C0},null,Shader.TileMode.CLAMP));
+            c.drawCircle(cx,cy,core,p);p.setShader(null);
+            circle(c,cx,cy,core*1.12f,0xFF5CF8FF,3);
+            label(c,"J.A.R.V.I.S",cx-base*.34f,cy+base*.06f,Math.max(12,w*.035f),Color.WHITE);
+            label(c,"CORE SYSTEM  /  ONLINE",cx-base*.43f,cy+base*1.62f,Math.max(8,w*.021f),0xFF49DDE8);
+            // Left and right glass telemetry panels.
+            float top=cy+base*2.05f, panelW=w*.29f, panelH=Math.min(h*.19f,150);
+            for(int side=0;side<2;side++) {
+                float x=side==0?12:w-panelW-12;
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f);p.setColor(0x6634DDEB);p.setShader(null);
+                r.set(x,top,x+panelW,top+panelH);c.drawRoundRect(r,12,12,p);
+                label(c,side==0?"SYSTEM STATUS":"LIVE TELEMETRY",x+9,top+18,Math.max(8,w*.019f),0xFF54EAF2);
+                for(int j=0;j<4;j++) {
+                    float yy=top+35+j*22;
+                    line(c,x+9,yy,x+panelW-9,yy,0x5531C6D6,1);
+                    float bw=(float)(.25+.65*(.5+.5*Math.sin(t*1.5+j+side)))*(panelW-25);
+                    p.setStyle(Paint.Style.FILL);p.setColor(j==3?0xFFFFA13B:0xFF16C9D8);c.drawRect(x+9,yy+4,x+9+bw,yy+7,p);
+                }
+            }
+            // Corner brackets and small orange status lights.
+            for(int i=0;i<4;i++) {
+                float x=(i%2==0)?10:w-26, y=(i<2)?18:h-26;
+                line(c,x,y,x+16,y,0xAA28DCEB,2);line(c,x,y,x,y+16,0xAA28DCEB,2);
+            }
+            p.setStyle(Paint.Style.FILL);p.setColor(0xFFFF9B35);
+            c.drawCircle(w*.82f,h*.08f,3+(float)Math.sin(t*3)*1.2f,p);
+            label(c,"MK - 04  //  STARK INTERFACE",w*.06f,h*.96f,Math.max(9,w*.022f),0x8872DDE5);
             postInvalidateDelayed(40);
         }
     }
