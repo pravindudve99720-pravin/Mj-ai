@@ -152,8 +152,8 @@ public class MainActivity extends Activity {
     private void createInterface() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(28, 35, 28, 35);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+        layout.setPadding(16, 18, 16, 24);
         layout.setBackgroundColor(Color.TRANSPARENT);
 
         TextView title = new TextView(this);
@@ -174,14 +174,14 @@ public class MainActivity extends Activity {
         statusText.setTextSize(18);
         statusText.setTextColor(Color.GREEN);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(10, 45, 10, 25);
+        statusText.setPadding(10, 20, 10, 12);
 
         replyText = new TextView(this);
         replyText.setText("Namaste! Main Jarvis hoon.");
         replyText.setTextSize(18);
         replyText.setTextColor(Color.WHITE);
         replyText.setGravity(Gravity.CENTER);
-        replyText.setPadding(10, 25, 10, 35);
+        replyText.setPadding(10, 12, 10, 18);
 
         micButton = new Button(this);
         micButton.setText("🎤  TALK TO JARVIS");
@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
         help.setTextSize(13);
         help.setTextColor(Color.LTGRAY);
         help.setGravity(Gravity.CENTER);
-        help.setPadding(10, 35, 10, 10);
+        help.setPadding(10, 16, 10, 8);
 
         layout.addView(title);
         layout.addView(subtitle);
@@ -343,9 +343,38 @@ public class MainActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        styleHudControls(layout);
         setContentView(root);
     }
 
+    // Replace Android's bright default Material buttons with a consistent dark HUD skin.
+    private void styleHudControls(ViewGroup parent) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child instanceof Button) {
+                Button b = (Button) child;
+                b.setTextColor(0xFF65F5FF);
+                b.setTextSize(15);
+                b.setAllCaps(false);
+                b.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+                b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF07313A));
+                b.setMinHeight(48);
+                b.setPadding(12, 10, 12, 10);
+                b.setElevation(2f);
+            } else if (child instanceof EditText) {
+                EditText e = (EditText) child;
+                e.setTextColor(Color.WHITE);
+                e.setHintTextColor(0xFF80AAB0);
+                e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF27DCEB));
+            } else if (child instanceof Spinner) {
+                Spinner s = (Spinner) child;
+                s.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF27DCEB));
+                s.setPopupBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF061820));
+            } else if (child instanceof ViewGroup) {
+                styleHudControls((ViewGroup) child);
+            }
+        }
+    }
 
     // Animated Iron-Man-inspired HUD: concentric scanner, segmented arcs and side telemetry.
     private static class AnimatedOrbBackground extends View {
