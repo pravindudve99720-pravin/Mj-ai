@@ -19,6 +19,7 @@ import java.util.Locale;
 
 public class WakeWordService extends Service {
     private static final String CHANNEL_ID = "jarvis_wake_listener";
+    public static final String ACTION_STOP = "com.example.mjai.ACTION_STOP_WAKE";
     private static final int NOTIFICATION_ID = 701;
     private SpeechRecognizer recognizer;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -33,6 +34,11 @@ public class WakeWordService extends Service {
             .setContentText("Say “Hey Jarvis” to open the assistant. Microphone is in use.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
+            .addAction(android.R.drawable.ic_media_pause, "Stop Jarvis",
+                android.app.PendingIntent.getService(this, 702,
+                    new Intent(this, WakeWordService.class).setAction(ACTION_STOP),
+                    (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0)
+                        | android.app.PendingIntent.FLAG_UPDATE_CURRENT))
             .build();
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification,
@@ -118,6 +124,15 @@ public class WakeWordService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE)
+                .edit().putBoolean("wake_enabled", false).apply();
+            stopping = true;
+            handler.removeCallbacksAndMessages(null);
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 
