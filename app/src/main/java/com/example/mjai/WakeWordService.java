@@ -170,6 +170,8 @@ public class WakeWordService extends Service {
 
     private void wakeMainActivity() {
         if (stopping) return;
+        // Android 10+ blocks most background Activity launches. Do not silently
+        // stop the listener after detection: surface a notification the user can tap.
         stopping = true;
         handler.removeCallbacksAndMessages(null);
         destroyRecognizer();
@@ -177,13 +179,19 @@ public class WakeWordService extends Service {
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
             | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("jarvis_wake_word", true);
-        try {
-            startActivity(open);
-        } catch (Exception blockedByAndroid) {
-            // Android may block background activity launches (especially on lock screen).
-            // Keep the foreground notification available as a manual fallback.
-        }
-        stopSelf();
+        android.app.PendingIntent talk = android.app.PendingIntent.getActivity(this, 704,
+            open, (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0)
+                | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("Jarvis ne aapki awaaz suni")
+            .setContentText("Baat karne ke liye tap karein")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentIntent(talk)
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .setPriority(Notification.PRIORITY_HIGH);
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.notify(NOTIFICATION_ID + 1, builder.build());
     }
 
     private void destroyRecognizer() {
