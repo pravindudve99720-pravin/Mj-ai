@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
         createInterface();
         if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
+        } else {
+            ensureWakeWordRunning();
         }
 
         tts = new TextToSpeech(this, result -> {
@@ -152,198 +154,62 @@ public class MainActivity extends Activity {
     private void createInterface() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER_HORIZONTAL);
-        layout.setPadding(16, 18, 16, 24);
-        layout.setBackgroundColor(Color.TRANSPARENT);
+        layout.setGravity(Gravity.CENTER);
+        layout.setPadding(24, 32, 24, 32);
 
         TextView title = new TextView(this);
-        title.setText("M J - A I");
+        title.setText("J A R V I S");
         title.setTextSize(34);
-        title.setTextColor(Color.CYAN);
+        title.setTextColor(0xFF62EAF2);
         title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("YOUR PERSONAL AI ASSISTANT");
-        subtitle.setTextSize(13);
+        subtitle.setText("PERSONAL AI • VOICE CONTROL");
+        subtitle.setTextSize(12);
         subtitle.setTextColor(Color.LTGRAY);
         subtitle.setGravity(Gravity.CENTER);
 
+        TextView core = new TextView(this);
+        core.setText("◉");
+        core.setTextSize(104);
+        core.setTextColor(0xFF62EAF2);
+        core.setGravity(Gravity.CENTER);
+        core.setPadding(0, 34, 0, 34);
+
         statusText = new TextView(this);
-        statusText.setText("Jarvis ready hai");
-        statusText.setTextSize(18);
-        statusText.setTextColor(Color.GREEN);
+        statusText.setText("MICROPHONE PERMISSION REQUIRED");
+        statusText.setTextSize(16);
+        statusText.setTextColor(0xFF62EAF2);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(10, 20, 10, 12);
+        statusText.setPadding(8, 18, 8, 12);
 
         replyText = new TextView(this);
-        replyText.setText("Namaste! Main Jarvis hoon.");
-        replyText.setTextSize(18);
+        replyText.setText("Say “Hey Jarvis” to begin.");
+        replyText.setTextSize(17);
         replyText.setTextColor(Color.WHITE);
         replyText.setGravity(Gravity.CENTER);
-        replyText.setPadding(10, 12, 10, 18);
+        replyText.setPadding(12, 12, 12, 24);
 
-        micButton = new Button(this);
-        micButton.setText("🎤  TALK TO JARVIS");
-        micButton.setTextSize(18);
-        micButton.setOnClickListener(v -> startListening());
-
-        TextView help = new TextView(this);
-        help.setText("Try: time batao | date batao | hello | Google kholo");
-        help.setTextSize(13);
-        help.setTextColor(Color.LTGRAY);
-        help.setGravity(Gravity.CENTER);
-        help.setPadding(10, 16, 10, 8);
+        TextView footer = new TextView(this);
+        footer.setText("ALWAYS-READY VOICE ASSISTANT");
+        footer.setTextSize(11);
+        footer.setTextColor(0xFF62EAF2);
+        footer.setGravity(Gravity.CENTER);
 
         layout.addView(title);
         layout.addView(subtitle);
-
-        // Compact live dashboard telemetry.
-        TextView telemetry = new TextView(this);
-        telemetry.setTextColor(0xFF62EAF2);
-        telemetry.setTextSize(12);
-        telemetry.setGravity(Gravity.CENTER);
-        telemetry.setPadding(8, 14, 8, 14);
-        Intent battery = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        int level = battery == null ? -1 : battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
-        int scale = battery == null ? 100 : battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
-        int percent = level < 0 ? -1 : Math.round(level * 100f / Math.max(1, scale));
-        String batteryLabel = percent < 0 ? "Battery: --" : "Battery: " + percent + "%";
-        telemetry.setText(new SimpleDateFormat("EEE, dd MMM  •  hh:mm a", Locale.getDefault()).format(new Date())
-            + "     |     " + batteryLabel + "     |     SYSTEM ONLINE");
-        layout.addView(telemetry);
-
-        Button notesButton = new Button(this);
-        notesButton.setText("📝  JARVIS NOTES");
-        notesButton.setOnClickListener(v -> {
-            EditText note = new EditText(this);
-            note.setMinLines(4);
-            note.setGravity(Gravity.TOP);
-            note.setHint("Apne notes yahan likhein...");
-            note.setText(prefs.getString("jarvis_notes", ""));
-            new AlertDialog.Builder(this).setTitle("Personal Notes").setView(note)
-                .setPositiveButton("Save", (dialog, which) -> {
-                    prefs.edit().putString("jarvis_notes", note.getText().toString()).apply();
-                    Toast.makeText(this, "Notes saved", Toast.LENGTH_SHORT).show();
-                }).setNegativeButton("Cancel", null).show();
-        });
-        layout.addView(notesButton);
+        layout.addView(core);
         layout.addView(statusText);
         layout.addView(replyText);
+        layout.addView(footer);
 
-        layout.addView(micButton,
-            new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        Button voiceTestButton = new Button(this);
-        voiceTestButton.setText("🔊  TEST JARVIS VOICE");
-        voiceTestButton.setOnClickListener(v ->
-            speak("स्वागत है सर। सुरक्षा प्रणालियाँ सक्रिय हैं। सभी सिस्टम आपके आदेश के लिए तैयार हैं।"));
-        layout.addView(voiceTestButton);
-
-        Button wakeButton = new Button(this);
-        wakeButton.setText("ENABLE HEY JARVIS (BACKGROUND)");
-        wakeButton.setOnClickListener(v -> enableWakeWord());
-        layout.addView(wakeButton);
-
-        Button stopWakeButton = new Button(this);
-        stopWakeButton.setText("STOP WAKE WORD");
-        stopWakeButton.setOnClickListener(v -> {
-            stopService(new Intent(this, WakeWordService.class));
-            speak("Wake word band kar diya hai.");
-        });
-        layout.addView(stopWakeButton);
-
-        layout.addView(help);
-
-        TextView controlsTitle = new TextView(this);
-        controlsTitle.setText("PHONE CONTROL");
-        controlsTitle.setTextSize(20);
-        controlsTitle.setTextColor(Color.CYAN);
-        controlsTitle.setTypeface(null, Typeface.BOLD);
-        controlsTitle.setGravity(Gravity.CENTER);
-        controlsTitle.setPadding(8, 22, 8, 10);
-        layout.addView(controlsTitle);
-
-        Button aiSetup = new Button(this);
-        aiSetup.setText("CONNECT AI BRAIN");
-        aiSetup.setOnClickListener(v -> configureAiBackend());
-        layout.addView(aiSetup);
-
-        Button aiTest = new Button(this);
-        aiTest.setText("TEST AI BRAIN CONNECTION");
-        aiTest.setOnClickListener(v -> askAiBrain("Reply in Hindi: Jarvis connection test successful. Say hello briefly."));
-        layout.addView(aiTest);
-
-        voiceLanguage = new Spinner(this);
-        String[] languages = {"Auto Hindi / English", "Hindi", "English"};
-        ArrayAdapter<String> languageAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, languages);
-        languageAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        voiceLanguage.setAdapter(languageAdapter);
-        layout.addView(voiceLanguage);
-
-        TextView marketTitle = new TextView(this);
-        marketTitle.setText("SHARE MARKET ANALYSIS");
-        marketTitle.setTextSize(20);
-        marketTitle.setTextColor(Color.CYAN);
-        marketTitle.setTypeface(null, Typeface.BOLD);
-        marketTitle.setGravity(Gravity.CENTER);
-        marketTitle.setPadding(8, 28, 8, 12);
-
-        symbolInput = new EditText(this);
-        symbolInput.setSingleLine(true);
-        symbolInput.setText("RELIANCE");
-        symbolInput.setHint("Stock symbol (e.g. RELIANCE / AAPL)");
-        symbolInput.setTextColor(Color.WHITE);
-        symbolInput.setHintTextColor(Color.LTGRAY);
-        symbolInput.setPadding(14, 10, 14, 10);
-
-        analysisMode = new Spinner(this);
-        String[] modes = {"Intraday Analysis", "Long-term Analysis"};
-        ArrayAdapter<String> modeAdapter = new ArrayAdapter<>(
-            this, android.R.layout.simple_spinner_item, modes);
-        modeAdapter.setDropDownViewResource(
-            android.R.layout.simple_spinner_dropdown_item);
-        analysisMode.setAdapter(modeAdapter);
-
-        instrumentType = new Spinner(this);
-        String[] instruments = {"Equity / Cash", "Futures", "Options Chain"};
-        ArrayAdapter<String> instrumentAdapter = new ArrayAdapter<>(
-            this, android.R.layout.simple_spinner_item, instruments);
-        instrumentAdapter.setDropDownViewResource(
-            android.R.layout.simple_spinner_dropdown_item);
-        instrumentType.setAdapter(instrumentAdapter);
-
-        Button indiaButton = new Button(this);
-        indiaButton.setText("India NSE/BSE Analysis");
-        indiaButton.setOnClickListener(v -> openMarketResearch(true));
-
-        Button usaButton = new Button(this);
-        usaButton.setText("USA NASDAQ/NYSE Analysis");
-        usaButton.setOnClickListener(v -> openMarketResearch(false));
-
-        layout.addView(marketTitle);
-        layout.addView(symbolInput);
-        layout.addView(analysisMode);
-        layout.addView(instrumentType);
-        layout.addView(indiaButton);
-        layout.addView(usaButton);
-
-        // Keep the animated HUD fixed behind a vertically scrollable control panel.
-        // The previous full-height LinearLayout pushed most controls below the screen.
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(3, 8, 20));
         root.addView(new AnimatedOrbBackground(this), new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        scroll.addView(layout, new android.widget.ScrollView.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(scroll, new FrameLayout.LayoutParams(
+        root.addView(layout, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        styleHudControls(layout);
         setContentView(root);
     }
 
@@ -547,6 +413,35 @@ public class MainActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         }).start();
+    }
+
+    private void ensureWakeWordRunning() {
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 102);
+        }
+        Intent service = new Intent(this, WakeWordService.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+        else startService(service);
+        statusText.setText("ALWAYS LISTENING • SAY HEY JARVIS");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 101 && grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            ensureWakeWordRunning();
+        } else if (requestCode == 101) {
+            statusText.setText("Microphone permission denied");
+        } else if (requestCode == 102) {
+            // Notification permission is recommended; the foreground service still
+            // requires its persistent system notification on supported Android versions.
+            Intent service = new Intent(this, WakeWordService.class);
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+            else startService(service);
+        }
     }
 
     private void enableWakeWord() {
