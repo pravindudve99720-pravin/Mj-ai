@@ -631,12 +631,10 @@ public class MainActivity extends Activity {
     }
 
     private void askAiBrain(String question) {
-        String endpoint = prefs.getString("ai_endpoint", "");
-        if (endpoint.isEmpty()) {
-            String msg = "AI brain connect karne ke liye CONNECT AI BRAIN mein apne secure HTTPS backend ka URL save karein. Main abhi basic offline commands chala sakta hoon.";
-            replyText.setText("Jarvis: " + msg);
-            speak(msg);
-            return;
+        // Use the deployed HTTPS backend by default; users only need to save their private app token.
+        String endpoint = prefs.getString("ai_endpoint", "https://jarvis-ai-backend-h31c.onrender.com/chat");
+        if (endpoint == null || endpoint.trim().isEmpty()) {
+            endpoint = "https://jarvis-ai-backend-h31c.onrender.com/chat";
         }
         statusText.setText("AI soch raha hai...");
         new Thread(() -> {
@@ -664,7 +662,14 @@ public class MainActivity extends Activity {
                     String line;
                     while ((line = reader.readLine()) != null) response.append(line);
                 }
-                if (code < 200 || code >= 300) throw new Exception("Server HTTP " + code);
+                if (code < 200 || code >= 300) {
+                    String detail = "HTTP " + code;
+                    try {
+                        JSONObject errorJson = new JSONObject(response.toString());
+                        detail = errorJson.optString("detail", detail);
+                    } catch (Exception ignored) {}
+                    throw new Exception(detail);
+                }
                 JSONObject json = new JSONObject(response.toString());
                 String reply = json.optString("reply", "").trim();
                 if (reply.isEmpty()) throw new Exception("Backend response mein reply field nahi hai");
@@ -674,8 +679,9 @@ public class MainActivity extends Activity {
                     speak(reply);
                 });
             } catch (Exception e) {
+                String reason = e.getMessage() == null ? "Unknown error" : e.getMessage();
                 runOnUiThread(() -> {
-                    String msg = "AI server connect nahi hua. Backend URL aur server check karein.";
+                    String msg = "AI connection failed: " + reason;
                     replyText.setText("Jarvis: " + msg);
                     statusText.setText("AI connection error");
                     speak(msg);
