@@ -523,11 +523,11 @@ public class MainActivity extends Activity {
         } else if (langChoice == 2) {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
         } else {
-            // Language detection is supported only by some recognition services.
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "");
-            intent.putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true);
-            intent.putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
-                new String[]{"hi-IN", "en-IN"});
+            // Never send an empty language: several Android recognition services
+            // reject it and immediately return an error. Hindi-India is the safe
+            // default; users can explicitly choose Indian English above.
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN");
         }
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT,
             "Jarvis ko command dein");
