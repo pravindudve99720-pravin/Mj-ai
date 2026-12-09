@@ -58,8 +58,12 @@ public class WakeWordService extends Service {
                 if (matches != null) {
                     for (String phrase : matches) {
                         String normalized = phrase.toLowerCase(Locale.ROOT)
-                            .replaceAll("[^a-z ]", " ").replaceAll("\\s+", " ").trim();
-                        if (normalized.contains("hey jarvis") || normalized.contains("a jarvis")) {
+                            .replaceAll("[^\\p{L} ]", " ").replaceAll("\\s+", " ").trim();
+                        if (normalized.contains("hey jarvis") || normalized.contains("a jarvis")
+                                || normalized.contains("jarvis")
+                                || normalized.contains("हे जार्विस")
+                                || normalized.contains("ए जार्विस")
+                                || normalized.contains("जार्विस")) {
                             wakeMainActivity();
                             return;
                         }
@@ -81,8 +85,12 @@ public class WakeWordService extends Service {
                 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+                intent.putExtra("android.speech.extra.ENABLE_LANGUAGE_DETECTION", true);
+                intent.putExtra("android.speech.extra.LANGUAGE_DETECTION_ALLOWED_LANGUAGES",
+                    new String[]{"hi-IN", "en-IN"});
+                intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
                 recognizer.startListening(intent);
             } catch (Exception ignored) {
                 scheduleListening();
