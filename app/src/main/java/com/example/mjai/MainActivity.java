@@ -197,6 +197,37 @@ public class MainActivity extends Activity {
 
         layout.addView(title);
         layout.addView(subtitle);
+
+        // Compact live dashboard telemetry.
+        TextView telemetry = new TextView(this);
+        telemetry.setTextColor(0xFF62EAF2);
+        telemetry.setTextSize(12);
+        telemetry.setGravity(Gravity.CENTER);
+        telemetry.setPadding(8, 14, 8, 14);
+        Intent battery = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        int level = battery == null ? -1 : battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+        int scale = battery == null ? 100 : battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+        int percent = level < 0 ? -1 : Math.round(level * 100f / Math.max(1, scale));
+        String batteryLabel = percent < 0 ? "Battery: --" : "Battery: " + percent + "%";
+        telemetry.setText(new SimpleDateFormat("EEE, dd MMM  •  hh:mm a", Locale.getDefault()).format(new Date())
+            + "     |     " + batteryLabel + "     |     SYSTEM ONLINE");
+        layout.addView(telemetry);
+
+        Button notesButton = new Button(this);
+        notesButton.setText("📝  JARVIS NOTES");
+        notesButton.setOnClickListener(v -> {
+            EditText note = new EditText(this);
+            note.setMinLines(4);
+            note.setGravity(Gravity.TOP);
+            note.setHint("Apne notes yahan likhein...");
+            note.setText(prefs.getString("jarvis_notes", ""));
+            new AlertDialog.Builder(this).setTitle("Personal Notes").setView(note)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    prefs.edit().putString("jarvis_notes", note.getText().toString()).apply();
+                    Toast.makeText(this, "Notes saved", Toast.LENGTH_SHORT).show();
+                }).setNegativeButton("Cancel", null).show();
+        });
+        layout.addView(notesButton);
         layout.addView(statusText);
         layout.addView(replyText);
 
