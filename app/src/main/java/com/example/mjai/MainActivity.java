@@ -88,8 +88,24 @@ public class MainActivity extends Activity {
                 tts.setPitch(0.66f);
                 tts.setSpeechRate(0.86f);
                 selectPreferredVoice(new Locale("hi", "IN"));
+                tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                    @Override public void onStart(String utteranceId) {}
+                    @Override public void onError(String utteranceId) {
+                        runOnUiThread(() -> restartWakeWordAfterDelay(1200));
+                    }
+                    @Override public void onDone(String utteranceId) {
+                        runOnUiThread(() -> {
+                            if ("jarvis_ack".equals(utteranceId)) {
+                                startListening();
+                            } else if ("jarvis_reply".equals(utteranceId)
+                                    || "jarvis_welcome".equals(utteranceId)) {
+                                restartWakeWordAfterDelay(1200);
+                            }
+                        });
+                    }
+                });
                 ttsReady = true;
-                speak("स्वागत है सर। सुरक्षा प्रणालियाँ सक्रिय हैं। सभी सिस्टम आपके आदेश के लिए तैयार हैं।");
+                tts.speak("स्वागत है सर। जार्विस सिस्टम तैयार है।", TextToSpeech.QUEUE_FLUSH, null, "jarvis_welcome");
             }
         });
 
@@ -119,10 +135,8 @@ public class MainActivity extends Activity {
 
                 @Override
                 public void onError(int error) {
-                    statusText.setText("Dobara try karein");
-                    Toast.makeText(MainActivity.this,
-                        "Awaaz samajh nahi aayi. Phir try karein.",
-                        Toast.LENGTH_SHORT).show();
+                    statusText.setText("Mic error " + error + " • Wake word ready");
+                    restartWakeWordAfterDelay(1200);
                 }
 
                 @Override
@@ -137,7 +151,10 @@ public class MainActivity extends Activity {
                         processCommand(command);
                     }
 
-                    statusText.setText("Jarvis ready hai");
+                    if (matches == null || matches.isEmpty()) {
+                        statusText.setText("Kuch sunai nahi diya • Wake word ready");
+                        restartWakeWordAfterDelay(1200);
+                    }
                 }
 
                 @Override
@@ -471,11 +488,22 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (intent != null && intent.getBooleanExtra("jarvis_wake_word", false)) {
+            stopService(new Intent(this, WakeWordService.class));
+            statusText.setText("Ji, sir. Aap boliye...");
+            speakWakeAcknowledgement();
+        }
+    }
+
+    private void speakWakeAcknowledgement() {
+        if (ttsReady && tts != null) {
+            tts.speak("Yes, sir.", TextToSpeech.QUEUE_FLUSH, null, "jarvis_ack");
+        } else {
             startListening();
         }
     }
 
     private void startListening() {
+        stopService(new Intent(this, WakeWordService.class));
         if (speechRecognizer == null) {
             Toast.makeText(this, "Speech recognition available nahi hai",
                 Toast.LENGTH_LONG).show();
@@ -485,6 +513,7 @@ public class MainActivity extends Activity {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
         int langChoice = voiceLanguage == null ? 0 : voiceLanguage.getSelectedItemPosition();
         if (langChoice == 1) {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
@@ -501,10 +530,29 @@ public class MainActivity extends Activity {
             "Jarvis ko command dein");
 
         try {
+            speechRecognizer.cancel();
             speechRecognizer.startListening(intent);
         } catch (Exception e) {
-            statusText.setText("Mic start nahi ho paya");
+            statusText.setText("Mic start nahi ho paya • " + e.getMessage());
+            restartWakeWordAfterDelay(1500);
         }
+    }
+
+    private void restartWakeWordAfterDelay(long delayMs) {
+        new android.os.Handler(getMainLooper()).postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (android.os.Build.VERSION.SDK_INT >= 23
+                    && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            Intent service = new Intent(this, WakeWordService.class);
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                else startService(service);
+                statusText.setText("Hey Jarvis ke liye ready");
+            } catch (Exception e) {
+                statusText.setText("Wake service start nahi hua");
+            }
+        }, delayMs);
     }
 
     private void processCommand(String command) {
@@ -767,6 +815,16 @@ public class MainActivity extends Activity {
             tts.setPitch(0.66f);
             tts.setSpeechRate(0.86f);
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
+        } else {
+            restartWakeWordAfterDelay(1500);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (getIntent() == null || !getIntent().getBooleanExtra("jarvis_wake_word", false)) {
+            restartWakeWordAfterDelay(1800);
         }
     }
 
