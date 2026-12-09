@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private SpeechRecognizer speechRecognizer;
     private TextToSpeech tts;
     private boolean ttsReady = false;
+    private static final String PREF_WAKE_ENABLED = "wake_enabled";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -433,6 +434,7 @@ public class MainActivity extends Activity {
     }
 
     private void ensureWakeWordRunning() {
+        prefs.edit().putBoolean(PREF_WAKE_ENABLED, true).apply();
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -462,6 +464,7 @@ public class MainActivity extends Activity {
     }
 
     private void enableWakeWord() {
+        prefs.edit().putBoolean(PREF_WAKE_ENABLED, true).apply();
         if (android.os.Build.VERSION.SDK_INT >= 23
                 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -540,6 +543,7 @@ public class MainActivity extends Activity {
 
     private void restartWakeWordAfterDelay(long delayMs) {
         new android.os.Handler(getMainLooper()).postDelayed(() -> {
+            if (prefs != null && !prefs.getBoolean(PREF_WAKE_ENABLED, true)) return;
             if (isFinishing() || isDestroyed()) return;
             if (android.os.Build.VERSION.SDK_INT >= 23
                     && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
@@ -823,13 +827,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (getIntent() == null || !getIntent().getBooleanExtra("jarvis_wake_word", false)) {
+        if (prefs != null && prefs.getBoolean(PREF_WAKE_ENABLED, true)
+                && (getIntent() == null || !getIntent().getBooleanExtra("jarvis_wake_word", false))) {
             restartWakeWordAfterDelay(1800);
         }
     }
 
     @Override
     protected void onDestroy() {
+        if (isFinishing()) stopService(new Intent(this, WakeWordService.class));
         if (speechRecognizer != null) {
             speechRecognizer.destroy();
         }
