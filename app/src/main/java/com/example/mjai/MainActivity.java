@@ -170,60 +170,145 @@ public class MainActivity extends Activity {
     }
 
     private void createInterface() {
+        getWindow().setStatusBarColor(Color.rgb(1, 8, 15));
+        getWindow().setNavigationBarColor(Color.rgb(1, 8, 15));
+        getWindow().getDecorView().setSystemUiVisibility(0);
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(24, 32, 24, 32);
+        layout.setPadding(22, 22, 22, 18);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        TextView title = new TextView(this);
-        title.setText("J A R V I S");
-        title.setTextSize(34);
-        title.setTextColor(0xFF62EAF2);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("PERSONAL AI • VOICE CONTROL");
-        subtitle.setTextSize(12);
-        subtitle.setTextColor(Color.LTGRAY);
-        subtitle.setGravity(Gravity.CENTER);
+        TextView brand = new TextView(this);
+        brand.setText("J.A.R.V.I.S");
+        brand.setTextColor(0xFFB8F9FF);
+        brand.setTextSize(23);
+        brand.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        header.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        TextView core = new TextView(this);
-        core.setText("◉");
-        core.setTextSize(104);
-        core.setTextColor(0xFF62EAF2);
-        core.setGravity(Gravity.CENTER);
-        core.setPadding(0, 34, 0, 34);
+        TextView badge = new TextView(this);
+        badge.setText("MK-IV  •  PERSONAL AI");
+        badge.setTextColor(0xFFFFB45C);
+        badge.setTextSize(10);
+        badge.setLetterSpacing(0.12f);
+        header.addView(badge);
+        layout.addView(header);
+
+        TextView line = new TextView(this);
+        line.setText("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        line.setTextColor(0x5536DCEB);
+        line.setTextSize(10);
+        layout.addView(line);
+
+        TextView section = new TextView(this);
+        section.setText("STARK INDUSTRIES  /  NEURAL INTERFACE");
+        section.setTextColor(0xFF5BDDE8);
+        section.setTextSize(10);
+        section.setLetterSpacing(0.16f);
+        section.setGravity(Gravity.CENTER);
+        section.setPadding(0, 13, 0, 0);
+        layout.addView(section);
+
+        View topSpace = new View(this);
+        layout.addView(topSpace, new LinearLayout.LayoutParams(1, 0, 0.55f));
+
+        TextView coreCaption = new TextView(this);
+        coreCaption.setText("ARC REACTOR");
+        coreCaption.setTextColor(0xFFFFB45C);
+        coreCaption.setTextSize(11);
+        coreCaption.setLetterSpacing(0.28f);
+        coreCaption.setGravity(Gravity.CENTER);
+        layout.addView(coreCaption);
 
         statusText = new TextView(this);
-        statusText.setText("MICROPHONE PERMISSION REQUIRED");
-        statusText.setTextSize(16);
-        statusText.setTextColor(0xFF62EAF2);
+        statusText.setText("INITIALIZING VOICE SYSTEM");
+        statusText.setTextSize(15);
+        statusText.setTextColor(0xFF75F5FC);
+        statusText.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        statusText.setLetterSpacing(0.08f);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(8, 18, 8, 12);
+        statusText.setPadding(8, 12, 8, 12);
+        layout.addView(statusText);
+
+        TextView hint = new TextView(this);
+        hint.setText("SAY  “HEY JARVIS”  TO ACTIVATE");
+        hint.setTextSize(10);
+        hint.setTextColor(0xFF9CBFC5);
+        hint.setLetterSpacing(0.12f);
+        hint.setGravity(Gravity.CENTER);
+        layout.addView(hint);
+
+        View middleSpace = new View(this);
+        layout.addView(middleSpace, new LinearLayout.LayoutParams(1, 0, 0.35f));
+
+        LinearLayout infoPanel = new LinearLayout(this);
+        infoPanel.setOrientation(LinearLayout.VERTICAL);
+        infoPanel.setPadding(16, 14, 16, 14);
+        android.graphics.drawable.GradientDrawable panelBg = new android.graphics.drawable.GradientDrawable();
+        panelBg.setColor(0xCC061722);
+        panelBg.setCornerRadius(18);
+        panelBg.setStroke(1, 0x8832BFCF);
+        infoPanel.setBackground(panelBg);
+
+        TextView panelTitle = new TextView(this);
+        panelTitle.setText("LIVE TRANSMISSION  /  LAST RESPONSE");
+        panelTitle.setTextColor(0xFFFFB45C);
+        panelTitle.setTextSize(10);
+        panelTitle.setLetterSpacing(0.1f);
+        infoPanel.addView(panelTitle);
 
         replyText = new TextView(this);
-        replyText.setText("Say “Hey Jarvis” to begin.");
-        replyText.setTextSize(17);
-        replyText.setTextColor(Color.WHITE);
-        replyText.setGravity(Gravity.CENTER);
-        replyText.setPadding(12, 12, 12, 24);
+        replyText.setText("Systems standing by, sir.\nYour voice interface is ready.");
+        replyText.setTextSize(15);
+        replyText.setTextColor(0xFFE4FBFF);
+        replyText.setGravity(Gravity.CENTER_VERTICAL);
+        replyText.setMinHeight(62);
+        replyText.setPadding(0, 10, 0, 4);
+        infoPanel.addView(replyText);
+        layout.addView(infoPanel, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout telemetry = new LinearLayout(this);
+        telemetry.setOrientation(LinearLayout.HORIZONTAL);
+        telemetry.setPadding(2, 16, 2, 4);
+        String[] labels = {"VOICE LINK", "AI CORE", "SECURE CLOUD"};
+        String[] values = {"STANDBY", "ONLINE", "CONNECTED"};
+        for (int i = 0; i < labels.length; i++) {
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            TextView l = new TextView(this);
+            l.setText(labels[i]);
+            l.setTextColor(0xFF75AEB7);
+            l.setTextSize(8);
+            l.setGravity(Gravity.CENTER);
+            TextView v = new TextView(this);
+            v.setText(values[i]);
+            v.setTextColor(i == 1 ? 0xFF62EAF2 : 0xFFFFB45C);
+            v.setTextSize(10);
+            v.setTypeface(null, Typeface.BOLD);
+            v.setGravity(Gravity.CENTER);
+            cell.addView(l);
+            cell.addView(v);
+            telemetry.addView(cell, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+        layout.addView(telemetry);
 
         TextView footer = new TextView(this);
-        footer.setText("ALWAYS-READY VOICE ASSISTANT");
-        footer.setTextSize(11);
-        footer.setTextColor(0xFF62EAF2);
+        footer.setText("MJ AI  •  VOICE CONTROL SYSTEM  •  V 2.0");
+        footer.setTextColor(0x6686DDE5);
+        footer.setTextSize(9);
         footer.setGravity(Gravity.CENTER);
-
-        layout.addView(title);
-        layout.addView(subtitle);
-        layout.addView(core);
-        layout.addView(statusText);
-        layout.addView(replyText);
+        footer.setPadding(0, 12, 0, 0);
         layout.addView(footer);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(3, 8, 20));
+        root.setBackgroundColor(Color.rgb(1, 8, 15));
         root.addView(new AnimatedOrbBackground(this), new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(layout, new FrameLayout.LayoutParams(
