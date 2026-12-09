@@ -299,11 +299,18 @@ public class MainActivity extends Activity {
         layout.addView(indiaButton);
         layout.addView(usaButton);
 
+        // Keep the animated HUD fixed behind a vertically scrollable control panel.
+        // The previous full-height LinearLayout pushed most controls below the screen.
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(3, 8, 20));
         root.addView(new AnimatedOrbBackground(this), new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(layout, new FrameLayout.LayoutParams(
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(layout, new android.widget.ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
     }
