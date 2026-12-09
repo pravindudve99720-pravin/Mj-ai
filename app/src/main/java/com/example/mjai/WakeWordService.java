@@ -26,38 +26,26 @@ public class WakeWordService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean stopping = false;
     private boolean started = false;
+    private boolean cycleScheduled = false;
+    private int retryDelayMs = 1000;
 
-    @Override
-    public void onCreate() {
+    @Override public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        // Do not start the microphone here. Android calls onCreate before
-        // onStartCommand, including when the notification Stop action is tapped.
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            getSharedPreferences("jarvis_settings", MODE_PRIVATE)
-                .edit().putBoolean("wake_enabled", false).apply();
-            stopping = true;
-            handler.removeCallbacksAndMessages(null);
-            if (recognizer != null) {
-                try { recognizer.cancel(); } catch (Exception ignored) {}
-                recognizer.destroy();
-                recognizer = null;
-            }
-            stopForeground(true);
-            stopSelf();
+            getSharedPreferences("jarvis_settings", MODE_PRIVATE).edit()
+                .putBoolean("wake_enabled", false).apply();
+            stopListeningAndSelf();
             return START_NOT_STICKY;
         }
 
         boolean enabled = getSharedPreferences("jarvis_settings", MODE_PRIVATE)
             .getBoolean("wake_enabled", true);
         if (!enabled) {
-            stopping = true;
-            handler.removeCallbacksAndMessages(null);
-            stopSelf();
+            stopListeningAndSelf();
             return START_NOT_STICKY;
         }
 
@@ -69,17 +57,22 @@ public class WakeWordService extends Service {
     }
 
     private void startWakeWordListening() {
-        Notification notification = new Notification.Builder(this, CHANNEL_ID)
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Jarvis wake word active")
-            .setContentText("Say “Hey Jarvis” to open the assistant. Microphone is in use.")
+            .setContentText("Listening for Hey Jarvis. Microphone is in use.")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
+            .setContentIntent(android.app.PendingIntent.getActivity(this, 703,
+                new Intent(this, MainActivity.class).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0)
+                    | android.app.PendingIntent.FLAG_UPDATE_CURRENT))
             .addAction(android.R.drawable.ic_media_pause, "Stop Jarvis",
                 android.app.PendingIntent.getService(this, 702,
                     new Intent(this, WakeWordService.class).setAction(ACTION_STOP),
                     (Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0)
-                        | android.app.PendingIntent.FLAG_UPDATE_CURRENT))
-            .build();
+                        | android.app.PendingIntent.FLAG_UPDATE_CURRENT));
+        Notification notification = builder.build();
 
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIFICATION_ID, notification,
@@ -93,48 +86,72 @@ public class WakeWordService extends Service {
             stopSelf();
             return;
         }
+        scheduleListening(300);
+    }
 
+    private void createRecognizer() {
+        if (stopping || !SpeechRecognizer.isRecognitionAvailable(this)) return;
+        destroyRecognizer();
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) {}
+            @Override public void onReadyForSpeech(Bundle params) { retryDelayMs = 1000; }
             @Override public void onBeginningOfSpeech() {}
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}
             @Override public void onEndOfSpeech() {}
-            @Override public void onError(int error) { scheduleListening(); }
-
-            @Override public void onResults(Bundle results) {
-                ArrayList<String> matches = results.getStringArrayList(
-                    SpeechRecognizer.RESULTS_RECOGNITION);
-                if (matches != null) {
-                    for (String phrase : matches) {
-                        String normalized = phrase.toLowerCase(Locale.ROOT)
-                            .replaceAll("[^\\p{L} ]", " ")
-                            .replaceAll("\\s+", " ").trim();
-                        if (normalized.contains("hey jarvis") || normalized.contains("a jarvis")
-                                || normalized.contains("jarvis")
-                                || normalized.contains("हे जार्विस")
-                                || normalized.contains("ए जार्विस")
-                                || normalized.contains("जार्विस")) {
-                            wakeMainActivity();
-                            return;
-                        }
-                    }
-                }
-                scheduleListening();
+            @Override public void onError(int error) {
+                // SpeechRecognizer sessions are one-shot. Recreate after every error;
+                // reusing an errored recognizer can leave the wake loop permanently idle.
+                scheduleFreshSession();
             }
-
-            @Override public void onPartialResults(Bundle partialResults) {}
+            @Override public void onResults(Bundle results) {
+                if (containsWakeWord(results.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION))) {
+                    wakeMainActivity();
+                } else {
+                    scheduleFreshSession();
+                }
+            }
+            @Override public void onPartialResults(Bundle results) {
+                if (containsWakeWord(results.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION))) {
+                    wakeMainActivity();
+                }
+            }
             @Override public void onEvent(int eventType, Bundle params) {}
         });
-        scheduleListening();
     }
 
-    private void scheduleListening() {
-        if (stopping || recognizer == null) return;
+    private boolean containsWakeWord(ArrayList<String> matches) {
+        if (matches == null) return false;
+        for (String phrase : matches) {
+            String normalized = phrase.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L} ]", " ")
+                .replaceAll("\\s+", " ").trim();
+            if (normalized.contains("hey jarvis") || normalized.contains("jarvis")
+                    || normalized.contains("हे जार्विस") || normalized.contains("ए जार्विस")
+                    || normalized.contains("जार्विस")) return true;
+        }
+        return false;
+    }
+
+    private void scheduleFreshSession() {
+        if (stopping) return;
+        destroyRecognizer();
+        int delay = retryDelayMs;
+        retryDelayMs = Math.min(retryDelayMs * 2, 8000);
+        scheduleListening(delay);
+    }
+
+    private void scheduleListening(int delayMs) {
+        if (stopping || cycleScheduled) return;
+        cycleScheduled = true;
         handler.postDelayed(() -> {
-            if (stopping || recognizer == null) return;
+            cycleScheduled = false;
+            if (stopping) return;
             try {
+                createRecognizer();
+                if (recognizer == null) return;
                 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
@@ -145,20 +162,43 @@ public class WakeWordService extends Service {
                 intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                 intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
                 recognizer.startListening(intent);
-            } catch (Exception ignored) {
-                scheduleListening();
+            } catch (Exception e) {
+                scheduleFreshSession();
             }
-        }, 900);
+        }, delayMs);
     }
 
     private void wakeMainActivity() {
+        if (stopping) return;
         stopping = true;
         handler.removeCallbacksAndMessages(null);
+        destroyRecognizer();
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
             | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         open.putExtra("jarvis_wake_word", true);
-        startActivity(open);
+        try {
+            startActivity(open);
+        } catch (Exception blockedByAndroid) {
+            // Android may block background activity launches (especially on lock screen).
+            // Keep the foreground notification available as a manual fallback.
+        }
+        stopSelf();
+    }
+
+    private void destroyRecognizer() {
+        if (recognizer != null) {
+            try { recognizer.cancel(); } catch (Exception ignored) {}
+            try { recognizer.destroy(); } catch (Exception ignored) {}
+            recognizer = null;
+        }
+    }
+
+    private void stopListeningAndSelf() {
+        stopping = true;
+        handler.removeCallbacksAndMessages(null);
+        destroyRecognizer();
+        stopForeground(true);
         stopSelf();
     }
 
@@ -173,11 +213,7 @@ public class WakeWordService extends Service {
     @Override public void onDestroy() {
         stopping = true;
         handler.removeCallbacksAndMessages(null);
-        if (recognizer != null) {
-            try { recognizer.cancel(); } catch (Exception ignored) {}
-            recognizer.destroy();
-            recognizer = null;
-        }
+        destroyRecognizer();
         super.onDestroy();
     }
 
