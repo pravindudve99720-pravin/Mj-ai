@@ -602,40 +602,67 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final int REQUEST_VOICE_COMMAND = 4102;
+
     private void startListening() {
+        // Stop the background wake listener before opening Android's native
+        // speech UI. Two recognizers competing for the microphone caused the
+        // command screen to receive no audio on some devices.
         stopService(new Intent(this, WakeWordService.class));
-        if (speechRecognizer == null) {
-            Toast.makeText(this, "Speech recognition available nahi hai",
-                Toast.LENGTH_LONG).show();
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            statusText.setText("Phone speech service unavailable");
+            speak("Phone mein speech recognition service available nahi hai.");
             return;
         }
 
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
             RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
         int langChoice = voiceLanguage == null ? 0 : voiceLanguage.getSelectedItemPosition();
-        if (langChoice == 1) {
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
-        } else if (langChoice == 2) {
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
-        } else {
-            // Never send an empty language: several Android recognition services
-            // reject it and immediately return an error. Hindi-India is the safe
-            // default; users can explicitly choose Indian English above.
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN");
-        }
-        intent.putExtra(RecognizerIntent.EXTRA_PROMPT,
-            "Jarvis ko command dein");
+        String language = langChoice == 2 ? "en-IN" : "hi-IN";
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Jarvis ko command dein");
 
         try {
-            speechRecognizer.cancel();
-            speechRecognizer.startListening(intent);
+            statusText.setText("MIC OPEN • AB BOLEIN");
+            startActivityForResult(intent, REQUEST_VOICE_COMMAND);
+        } catch (ActivityNotFoundException e) {
+            statusText.setText("Google/phone speech app nahi mili");
+            speak("Speech recognition app nahi mili. Phone mein Google app update karein.");
+            restartWakeWordAfterDelay(1800);
         } catch (Exception e) {
-            statusText.setText("Mic start nahi ho paya • " + e.getMessage());
-            restartWakeWordAfterDelay(1500);
+            statusText.setText("Mic launch error: " + e.getClass().getSimpleName());
+            restartWakeWordAfterDelay(1800);
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_VOICE_COMMAND) return;
+
+        if (resultCode == RESULT_OK && data != null) {
+            ArrayList<String> matches = data.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS);
+            if (matches != null && !matches.isEmpty()) {
+                String command = matches.get(0);
+                replyText.setText("Aap: " + command);
+                statusText.setText("COMMAND RECEIVED");
+                processCommand(command);
+                return;
+            }
+        }
+        statusText.setText("Awaaz nahi mili • dobara mic dabayein");
+        restartWakeWordAfterDelay(1200);
     }
 
     private void restartWakeWordAfterDelay(long delayMs) {
