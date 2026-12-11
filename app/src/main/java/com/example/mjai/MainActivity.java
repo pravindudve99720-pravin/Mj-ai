@@ -242,6 +242,18 @@ public class MainActivity extends Activity {
         hint.setGravity(Gravity.CENTER);
         layout.addView(hint);
 
+        micButton = new Button(this);
+        micButton.setText("TAP TO SPEAK • MANUAL MIC TEST");
+        micButton.setOnClickListener(v -> {
+            if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
+            } else {
+                statusText.setText("MIC TEST STARTING...");
+                startListening();
+            }
+        });
+        layout.addView(micButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         View middleSpace = new View(this);
         layout.addView(middleSpace, new LinearLayout.LayoutParams(1, 0, 0.35f));
 
