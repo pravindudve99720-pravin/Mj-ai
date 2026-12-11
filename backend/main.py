@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from openai import OpenAI
 import yfinance as yf
 
-app = FastAPI(title="Jarvis AI Backend", version="1.2.0")
+app = FastAPI(title="Jarvis AI Backend", version="1.3.0")\n\nfrom trader_skills import router as trader_router\napp.include_router(trader_router)
 MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-astra")
 
 
@@ -141,7 +141,7 @@ def chat(body: ChatRequest, x_jarvis_token: str = Header(default="")):
                 "Reply in the language used by the user. "
                 "Do not claim to have performed phone actions; the Android app handles "
                 "phone actions separately and asks the user to confirm sensitive actions. "
-                "For financial topics, provide educational analysis, explain uncertainty "
+                "For NSE/Indian trading requests, act as a cautious trading assistant: use the /trader/plan endpoint only when exact entry, stop, target and capital are supplied; distinguish paper plans from live quotes; never invent scanner results or prices. " \n                "Live broker execution is not connected. " \n                "For financial topics, provide educational analysis, explain uncertainty "
                 "and risks, and never promise returns or invent live prices. "
                 "If current market data is not supplied, clearly say you do not have live quotes."
             ),
