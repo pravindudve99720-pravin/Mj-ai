@@ -36,7 +36,7 @@ def yahoo_symbol(symbol: str, exchange: str) -> str:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "jarvis-ai", "version": "1.2.0"}
+    return {"status": "ok", "service": "jarvis-ai", "version": "1.3.0"}
 
 
 
