@@ -28,6 +28,7 @@ public class WakeWordService extends Service {
     private boolean started = false;
     private boolean cycleScheduled = false;
     private int retryDelayMs = 1000;
+    private String lastMicState = "Starting microphone";
 
     @Override public void onCreate() {
         super.onCreate();
@@ -94,14 +95,21 @@ public class WakeWordService extends Service {
         destroyRecognizer();
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle params) { retryDelayMs = 1000; }
-            @Override public void onBeginningOfSpeech() {}
+            @Override public void onReadyForSpeech(Bundle params) {
+                retryDelayMs = 1000;
+                lastMicState = "Mic active — say Hey Jarvis";
+                updateWakeNotification(lastMicState);
+            }
+            @Override public void onBeginningOfSpeech() {
+                lastMicState = "Voice detected — listening";
+                updateWakeNotification(lastMicState);
+            }
             @Override public void onRmsChanged(float rmsdB) {}
             @Override public void onBufferReceived(byte[] buffer) {}
             @Override public void onEndOfSpeech() {}
             @Override public void onError(int error) {
-                // SpeechRecognizer sessions are one-shot. Recreate after every error;
-                // reusing an errored recognizer can leave the wake loop permanently idle.
+                lastMicState = "Speech service error " + error + " — retrying";
+                updateWakeNotification(lastMicState);
                 scheduleFreshSession();
             }
             @Override public void onResults(Bundle results) {
@@ -161,11 +169,24 @@ public class WakeWordService extends Service {
                     new String[]{"hi-IN", "en-IN"});
                 intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
                 intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1800);
+                intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200);
                 recognizer.startListening(intent);
             } catch (Exception e) {
                 scheduleFreshSession();
             }
         }, delayMs);
+    }
+
+    private void updateWakeNotification(String state) {
+        if (stopping) return;
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
+            .setContentTitle("Jarvis wake word active")
+            .setContentText(state)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true);
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.notify(NOTIFICATION_ID, builder.build());
     }
 
     private void wakeMainActivity() {
