@@ -20,3 +20,27 @@ The app sends `POST /chat` with JSON `{"message":"...","language":"hi-en"}` and 
 - `GET /health` is a simple health check.
 
 OpenAI API usage is billed separately from ChatGPT subscriptions. Set usage limits in the OpenAI API platform and monitor usage.
+
+## Paper-only NSE trader skills
+
+Jarvis now exposes two authenticated endpoints:
+
+- `GET /trader/skills` — reports the currently integrated trading capabilities and clearly identifies paper-only status.
+- `POST /trader/plan` — calculates a share quantity from user-supplied entry, stop-loss, target, capital and risk limit. It returns a paper plan only; it does not fetch prices or place orders.
+
+Example request body:
+
+```json
+{
+  "symbol": "RELIANCE",
+  "side": "BUY",
+  "entry": 1500,
+  "stop_loss": 1470,
+  "target": 1560,
+  "capital": 100000,
+  "risk_percent": 1,
+  "max_position_percent": 20
+}
+```
+
+Send the same `X-Jarvis-Token` header used by `/chat`. This is a lightweight Jarvis integration inspired by the Indian Trader Skills workflow, not the upstream `desk` CLI itself. No broker credentials or live order route are installed. Validate data, lot sizes, charges and exchange rules independently.
