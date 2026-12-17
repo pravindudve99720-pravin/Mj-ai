@@ -84,10 +84,10 @@ public class MainActivity extends Activity {
                     tts.setLanguage(Locale.US);
                 }
 
-                // Balanced pitch for clearer, less muffled Hindi and English speech.
-                // Exact timbre depends on the phone's installed TTS voice.
-                tts.setPitch(0.90f);
-                tts.setSpeechRate(1.0f);
+                // Natural pitch and slightly slower pacing improve speech intelligibility.
+                // Actual voice quality depends on the installed Android TTS engine.
+                tts.setPitch(1.0f);
+                tts.setSpeechRate(0.92f);
                 selectPreferredVoice(new Locale("hi", "IN"));
                 tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {}
@@ -949,9 +949,10 @@ public class MainActivity extends Activity {
                 String name = voice.getName().toLowerCase(Locale.ROOT);
                 int score = 0;
                 if (candidateLocale.equals(targetLocale)) score += 20;
-                if (name.contains("male") && !name.contains("female")) score += 100;
-                if (name.contains("natural") || name.contains("neural")) score += 5;
-                if (voice.isNetworkConnectionRequired()) score -= 2;
+                score += voice.getQuality() * 10;
+                if (name.contains("natural") || name.contains("neural") ||
+                        name.contains("enhanced")) score += 30;
+                if (voice.isNetworkConnectionRequired()) score += 2;
                 if (score > bestScore) {
                     bestScore = score;
                     best = voice;
@@ -965,8 +966,7 @@ public class MainActivity extends Activity {
 
     private void speak(String message) {
         if (ttsReady && tts != null) {
-            // Keep Hindi as the default voice; use Indian English for clearly
-            // English-only responses. Mixed Hinglish remains on the Hindi voice.
+            // Select the matching Hindi or Indian English voice for each reply.
             boolean hasDevanagari = message.matches("(?s).*\\p{InDevanagari}.*");
             boolean hasHindiRomanWords = message.toLowerCase(Locale.ROOT).matches(
                 "(?s).*(\\b(main|hoon|hai|aap|kya|kaise|namaste|abhi|aaj|kholo|batao)\\b).*");
@@ -978,8 +978,8 @@ public class MainActivity extends Activity {
                 tts.setLanguage(new Locale("hi", "IN"));
             }
             selectPreferredVoice(voiceLocale);
-            tts.setPitch(0.66f);
-            tts.setSpeechRate(1.0f);
+            tts.setPitch(1.0f);
+            tts.setSpeechRate(0.92f);
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
         } else {
             restartWakeWordAfterDelay(1500);
