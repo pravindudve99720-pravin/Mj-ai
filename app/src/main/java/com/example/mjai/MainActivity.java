@@ -610,44 +610,77 @@ public class MainActivity extends Activity {
     private static final int REQUEST_VOICE_COMMAND = 4102;
 
     private void startListening() {
-        // Stop the background wake listener before opening Android's native
-        // speech UI. Two recognizers competing for the microphone caused the
-        // command screen to receive no audio on some devices.
+        // Release the background wake-word recognizer before opening the command
+        // recognizer. Android stops a Service asynchronously, so give the mic
+        // a short hand-off window instead of starting two recognizers together.
+        statusText.setText("MIC STARTING • EK SECOND...");
         stopService(new Intent(this, WakeWordService.class));
-        if (android.os.Build.VERSION.SDK_INT >= 23
-                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
-            return;
-        }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            statusText.setText("Phone speech service unavailable");
-            speak("Phone mein speech recognition service available nahi hai.");
-            return;
-        }
 
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        int langChoice = voiceLanguage == null ? 0 : voiceLanguage.getSelectedItemPosition();
-        String language = langChoice == 2 ? "en-IN" : "hi-IN";
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
-        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Jarvis ko command dein");
-
-        try {
-            statusText.setText("MIC OPEN • AB BOLEIN");
-            startActivityForResult(intent, REQUEST_VOICE_COMMAND);
-        } catch (ActivityNotFoundException e) {
-            statusText.setText("Google/phone speech app nahi mili");
-            speak("Speech recognition app nahi mili. Phone mein Google app update karein.");
-            restartWakeWordAfterDelay(1800);
-        } catch (Exception e) {
-            statusText.setText("Mic launch error: " + e.getClass().getSimpleName());
-            restartWakeWordAfterDelay(1800);
-        }
+        new android.os.Handler(getMainLooper()).postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (android.os.Build.VERSION.SDK_INT >= 23
+                    && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 101);
+                return;
+            }
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                statusText.setText("Phone speech service unavailable");
+                replyText.setText("Jarvis: Phone mein Google speech recognition service available nahi hai. Google app update/check karein.");
+                restartWakeWordAfterDelay(1800);
+                return;
+            }
+            try {
+                if (speechRecognizer == null) {
+                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                    speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                        @Override public void onReadyForSpeech(Bundle params) {
+                            statusText.setText("SUN RAHA HOON • BOLEIN");
+                        }
+                        @Override public void onBeginningOfSpeech() {
+                            statusText.setText("AAWAAZ MIL GAYI • SUN RAHA HOON");
+                        }
+                        @Override public void onRmsChanged(float rmsdB) {}
+                        @Override public void onBufferReceived(byte[] buffer) {}
+                        @Override public void onEndOfSpeech() {
+                            statusText.setText("BAAT SAMAJH RAHA HOON...");
+                        }
+                        @Override public void onError(int error) {
+                            statusText.setText("MIC ERROR " + error + " • DOBARA TRY KAREIN");
+                            replyText.setText("Jarvis: Awaaz receive nahi hui. Internet, microphone permission aur Google app speech service check karein.");
+                            restartWakeWordAfterDelay(1500);
+                        }
+                        @Override public void onResults(Bundle results) {
+                            ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                            if (matches != null && !matches.isEmpty()) {
+                                String command = matches.get(0);
+                                replyText.setText("Aap: " + command);
+                                processCommand(command);
+                            } else {
+                                statusText.setText("AAWAAZ SAMAJH NAHI AAYI");
+                                restartWakeWordAfterDelay(1200);
+                            }
+                        }
+                        @Override public void onPartialResults(Bundle partialResults) {}
+                        @Override public void onEvent(int eventType, Bundle params) {}
+                    });
+                }
+                int langChoice = voiceLanguage == null ? 0 : voiceLanguage.getSelectedItemPosition();
+                String language = langChoice == 2 ? "en-IN" : "hi-IN";
+                Intent listenIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+                speechRecognizer.startListening(listenIntent);
+                statusText.setText("SUN RAHA HOON • BOLEIN");
+            } catch (Exception e) {
+                statusText.setText("MIC START ERROR: " + e.getClass().getSimpleName());
+                replyText.setText("Jarvis: Microphone start nahi hua. Phone restart karke Google speech service check karein.");
+                restartWakeWordAfterDelay(1800);
+            }
+        }, 900);
     }
 
     @Override
