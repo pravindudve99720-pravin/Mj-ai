@@ -197,6 +197,11 @@ public class WakeWordService extends Service {
         stopping = true;
         handler.removeCallbacksAndMessages(null);
         destroyRecognizer();
+        // If Jarvis is already on screen, hand off directly to its command mic.
+        // Otherwise Android will show the notification and the user can tap it.
+        Intent detected = new Intent(ACTION_WAKE_DETECTED);
+        detected.setPackage(getPackageName());
+        sendBroadcast(detected);
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
             | Intent.FLAG_ACTIVITY_SINGLE_TOP);
