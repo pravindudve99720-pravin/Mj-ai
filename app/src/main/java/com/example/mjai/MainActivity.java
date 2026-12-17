@@ -84,9 +84,9 @@ public class MainActivity extends Activity {
                     tts.setLanguage(Locale.US);
                 }
 
-                // Jarvis-style deep male delivery; exact timbre depends on the
-                // voices installed in the phone's Android TTS engine.
-                tts.setPitch(0.66f);
+                // Balanced pitch for clearer, less muffled Hindi and English speech.
+                // Exact timbre depends on the phone's installed TTS voice.
+                tts.setPitch(0.90f);
                 tts.setSpeechRate(1.0f);
                 selectPreferredVoice(new Locale("hi", "IN"));
                 tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
