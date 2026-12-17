@@ -254,6 +254,11 @@ public class MainActivity extends Activity {
         });
         layout.addView(micButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        Button aiSettingsButton = new Button(this);
+        aiSettingsButton.setText("CONNECT AI BRAIN  •  SECURE SETTINGS");
+        aiSettingsButton.setOnClickListener(v -> configureAiBackend());
+        layout.addView(aiSettingsButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         View middleSpace = new View(this);
         layout.addView(middleSpace, new LinearLayout.LayoutParams(1, 0, 0.35f));
 
