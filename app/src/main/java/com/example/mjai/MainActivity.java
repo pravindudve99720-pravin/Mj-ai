@@ -686,7 +686,11 @@ public class MainActivity extends Activity {
                 listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
                 listenIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language);
                 listenIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-                listenIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+                // Give the user time to finish a full sentence before Google STT closes the mic.
+                listenIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
+                listenIntent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000);
                 speechRecognizer.startListening(listenIntent);
                 statusText.setText("SUN RAHA HOON • BOLEIN");
             } catch (Exception e) {
