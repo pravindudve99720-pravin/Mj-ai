@@ -1000,6 +1000,29 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (!wakeReceiverRegistered) {
+            android.content.IntentFilter filter = new android.content.IntentFilter(ACTION_WAKE_DETECTED);
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(wakeDetectedReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(wakeDetectedReceiver, filter);
+            }
+            wakeReceiverRegistered = true;
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (wakeReceiverRegistered) {
+            try { unregisterReceiver(wakeDetectedReceiver); } catch (Exception ignored) {}
+            wakeReceiverRegistered = false;
+        }
+        super.onStop();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (prefs != null && prefs.getBoolean(PREF_WAKE_ENABLED, true)
