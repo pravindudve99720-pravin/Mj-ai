@@ -116,7 +116,11 @@ public class MainActivity extends Activity {
                     }
                 });
                 ttsReady = true;
-                tts.speak("स्वागत है सर। जार्विस सिस्टम तैयार है।", TextToSpeech.QUEUE_FLUSH, null, "jarvis_welcome");
+                if (getIntent() != null && getIntent().getBooleanExtra("jarvis_wake_word", false)) {
+                    speakWakeAcknowledgement();
+                } else {
+                    tts.speak("स्वागत है सर। जार्विस सिस्टम तैयार है।", TextToSpeech.QUEUE_FLUSH, null, "jarvis_welcome");
+                }
             } else {
                 statusText.setText("Google voice engine start nahi hua • Phone ka default TTS use karein");
             }
