@@ -61,6 +61,15 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private static final String PREF_WAKE_ENABLED = "wake_enabled";
+    private static final String ACTION_WAKE_DETECTED = "com.example.mjai.ACTION_WAKE_DETECTED";
+    private boolean wakeReceiverRegistered = false;
+    private final android.content.BroadcastReceiver wakeDetectedReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) {
+            if (isFinishing() || isDestroyed()) return;
+            statusText.setText("JI SIR • SUN RAHA HOON");
+            speakWakeAcknowledgement();
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
