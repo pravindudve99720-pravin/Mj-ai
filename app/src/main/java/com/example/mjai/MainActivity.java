@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
                 // Jarvis-style deep male delivery; exact timbre depends on the
                 // voices installed in the phone's Android TTS engine.
                 tts.setPitch(0.66f);
-                tts.setSpeechRate(0.86f);
+                tts.setSpeechRate(1.0f);
                 selectPreferredVoice(new Locale("hi", "IN"));
                 tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {}
@@ -979,7 +979,7 @@ public class MainActivity extends Activity {
             }
             selectPreferredVoice(voiceLocale);
             tts.setPitch(0.66f);
-            tts.setSpeechRate(0.86f);
+            tts.setSpeechRate(1.0f);
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply");
         } else {
             restartWakeWordAfterDelay(1500);
