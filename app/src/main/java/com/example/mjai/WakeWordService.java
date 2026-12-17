@@ -19,6 +19,7 @@ import java.util.Locale;
 
 public class WakeWordService extends Service {
     private static final String CHANNEL_ID = "jarvis_wake_listener";
+    private static final String ACTION_WAKE_DETECTED = "com.example.mjai.ACTION_WAKE_DETECTED";
     public static final String ACTION_STOP = "com.example.mjai.ACTION_STOP_WAKE";
     private static final int NOTIFICATION_ID = 701;
 
