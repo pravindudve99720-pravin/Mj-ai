@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
             ensureWakeWordRunning();
         }
 
+        // Prefer Google's Android TTS engine for its higher-quality natural Hindi voice.
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
                 int languageResult =
@@ -107,8 +108,10 @@ public class MainActivity extends Activity {
                 });
                 ttsReady = true;
                 tts.speak("स्वागत है सर। जार्विस सिस्टम तैयार है।", TextToSpeech.QUEUE_FLUSH, null, "jarvis_welcome");
+            } else {
+                statusText.setText("Google voice engine start nahi hua • Phone ka default TTS use karein");
             }
-        });
+        }, "com.google.android.tts");
 
         if (SpeechRecognizer.isRecognitionAvailable(this)) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -297,8 +300,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < labels.length; i++) {
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setGravity(Gravity.CENTER);
-            TextView l = new TextView(this);
+            cell.setGravity(Gravity.CENTER);            TextView l = new TextView(this);
             l.setText(labels[i]);
             l.setTextColor(0xFF75AEB7);
             l.setTextSize(8);
@@ -598,7 +600,6 @@ public class MainActivity extends Activity {
             speakWakeAcknowledgement();
         }
     }
-
     private void speakWakeAcknowledgement() {
         if (ttsReady && tts != null) {
             tts.speak("Yes, sir.", TextToSpeech.QUEUE_FLUSH, null, "jarvis_ack");
@@ -897,8 +898,7 @@ public class MainActivity extends Activity {
                 return true;
             }
             if (c.contains("sms") || c.contains("message bhejo") || c.contains("text message")) {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\+?\\d[\\d \\-]{5,})").matcher(command);
-                String number = m.find() ? m.group(1).replaceAll("[^+0-9]", "") : "";
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\+?\\d[\\d \\-]{5,})").matcher(command);                String number = m.find() ? m.group(1).replaceAll("[^+0-9]", "") : "";
                 Intent sms = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number)));
                 startActivity(sms);
                 speak("SMS composer khol diya hai. Message check karke aap send karein.");
