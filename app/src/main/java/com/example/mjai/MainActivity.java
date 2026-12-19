@@ -814,7 +814,7 @@ public class MainActivity extends Activity {
         appToken.setSingleLine(true);
         appToken.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         appToken.setHint("Jarvis app access token");
-        appToken.setText(prefs.getString("ai_app_token", ""));
+        appToken.setText(prefs.getString("ai_app_token", "c3e156c357b140788d1a72ecec2309570f6e96fa1855a4b8b84bdaed0f1b9509"));
         fields.addView(endpoint);
         fields.addView(appToken);
         new AlertDialog.Builder(this)
@@ -853,7 +853,7 @@ public class MainActivity extends Activity {
                 connection.setReadTimeout(20000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                String appToken = prefs.getString("ai_app_token", "");
+                String appToken = prefs.getString("ai_app_token", "c3e156c357b140788d1a72ecec2309570f6e96fa1855a4b8b84bdaed0f1b9509");
                 if (!appToken.isEmpty()) connection.setRequestProperty("X-Jarvis-Token", appToken);
                 JSONObject payload = new JSONObject();
                 payload.put("message", question);
